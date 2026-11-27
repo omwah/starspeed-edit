@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Builds the editor if needed and runs it. Game folders for the names, and the starspeed checkout's fetched
+# libraries, are taken from the neighbouring checkouts when they are there.
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+starspeed="${STARSPEED_DIR:-$here/../starspeed}"
+env_file="$here/../starspeed-oracle/tools/oracle.env"
+if [[ -z "${STARSPEED_DATA_LS:-}${STARSPEED_DATA_HS:-}" && -f "$env_file" ]]; then
+    set +u; . "$env_file"; set -u
+    export STARSPEED_DATA_LS STARSPEED_DATA_HS
+    unset STARSPEED_DATA
+fi
+deps=()
+for pair in ENTT:entt NLOHMANN_JSON:nlohmann_json TOMLPLUSPLUS:tomlplusplus; do
+    dir="$starspeed/build/linux-debug/_deps/${pair#*:}-src"
+    [[ -d "$dir" ]] && deps+=("-DFETCHCONTENT_SOURCE_DIR_${pair%:*}=$dir")
+done
+if [[ ! -f "$here/build/CMakeCache.txt" ]]; then
+    cmake -S "$here" -B "$here/build" -DSTARSPEED_DIR="$starspeed" "${deps[@]}" >&2
+fi
+cmake --build "$here/build" -j6 --target saveed >"$here/build/last-build.log" 2>&1 ||
+    { cat "$here/build/last-build.log" >&2; exit 1; }
+exec "$here/build/saveed" "$@"

@@ -1,0 +1,176 @@
+#include "model.h"
+#include "tui.h"
+
+#include <cstdio>
+#include <string>
+
+using namespace saveed;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr const char* usage = R"(starspeed-saveed: edit saved games of Lightspeed, Hyperspeed and the starspeed port
+
+  saveed [FILE]                      the full-screen editor (with no FILE, pick from the saves found)
+  saveed list                        the saves found
+  saveed show FILE [SECTION]         every field with its key and value
+  saveed set FILE KEY=VALUE...       change fields (VALUE: a number, a name, max, yes, no)
+  saveed preset FILE NAME... [--race RACE]
+  saveed presets                     the presets
+  saveed diff FILE OTHER             the fields that differ
+  saveed check FILE                  what is odd about a save
+
+  --data DIR     a folder holding the game, for the names (also STARSPEED_DATA_LS, _HS)
+  --saves DIR    one more folder to look for saves in
+  --dry-run      say what would change and write nothing
+
+Writing keeps the old file beside the new one as FILE.saveed-TIME.bak.
+)";
+
+int fail_with(const std::string& message, int code = 1) {
+    std::fprintf(stderr, "saveed: %s\n", message.c_str());
+    return code;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    std::vector<std::string> args;
+    std::vector<fs::path> data, saves;
+    std::string race;
+    bool dry = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        if ((a == "--data" || a == "--saves" || a == "--race") && i + 1 >= argc)
+            return fail_with(a + " needs a value", 2);
+        if (a == "--data")
+            data.emplace_back(argv[++i]);
+        else if (a == "--saves")
+            saves.emplace_back(argv[++i]);
+        else if (a == "--race")
+            race = argv[++i];
+        else if (a == "--dry-run")
+            dry = true;
+        else if (a == "--help" || a == "-h" || a == "help")
+            return std::fputs(usage, stdout), 0;
+        else if (a.starts_with("--"))
+            return fail_with("unknown option " + a, 2);
+        else
+            args.push_back(a);
+    }
+    data = data_dirs(data);
+    const std::string command = args.empty() ? "" : args[0];
+
+    if (command == "list") {
+        auto more = saves;
+        more.insert(more.end(), data.begin(), data.end());
+        for (const auto& f : find_saves(more))
+            std::printf("%s\t%s\n", f.path.string().c_str(), f.about.c_str());
+        return 0;
+    }
+    if (command == "presets") {
+        for (const auto& p : presets())
+            std::printf("%-10s %s%s\n", p.id.c_str(), p.what.c_str(), p.wants_race ? " (needs --race)" : "");
+        return 0;
+    }
+    const bool known = command == "show" || command == "set" || command == "preset" || command == "diff" ||
+                       command == "check";
+    if (!known) {
+        if (args.size() > 1)
+            return fail_with("unknown command " + command, 2);
+        return run_tui(command, data, saves);
+    }
+    if (args.size() < 2)
+        return fail_with(command + " needs a file", 2);
+    const fs::path path = args[1];
+    auto original = read_file(path);
+    if (!original)
+        return fail_with(original.error().message, 4);
+    auto opened = save_file::parse(*original);
+    if (!opened)
+        return fail_with(path.string() + ": " + opened.error().message, 4);
+    save_file& save = **opened;
+    const auto n = names::load(save.hyperspeed(), data);
+
+    if (command == "show") {
+        std::string section, group;
+        for (auto& f : fields_of(save, n)) {
+            if (args.size() > 2 && slug(f.section) != slug(args[2]))
+                continue;
+            if (f.section != section)
+                std::printf("\n== %s\n", (section = f.section).c_str()), group.clear();
+            if (f.group != group)
+                std::printf("  %s\n", (group = f.group).c_str());
+            std::printf("    %-34s %-22s %s\n", f.label.c_str(), f.show(f.get()).c_str(), f.set ? f.key.c_str() : "");
+        }
+        return 0;
+    }
+    if (command == "check") {
+        const auto trouble = problems(save);
+        for (const auto& line : trouble)
+            std::printf("%s\n", line.c_str());
+        if (trouble.empty())
+            std::puts("nothing odd");
+        return trouble.empty() ? 0 : 1;
+    }
+    if (command == "diff") {
+        if (args.size() < 3)
+            return fail_with("diff needs two files", 2);
+        auto other = save_file::open(args[2]);
+        if (!other)
+            return fail_with(args[2] + ": " + other.error().message, 4);
+        for (const auto& line : differences(save, **other, n))
+            std::printf("%s\n", line.c_str());
+        return 0;
+    }
+
+    if (args.size() < 3)
+        return fail_with(command + " needs something to do", 2);
+    for (std::size_t i = 2; i < args.size(); ++i) {
+        if (command == "preset") {
+            int number = 0;
+            if (!race.empty()) {
+                const auto r = race_named(save, n, race);
+                if (!r)
+                    return fail_with("no race called " + race, 2);
+                number = *r;
+            }
+            auto said = apply_preset(save, n, args[i], number);
+            if (!said)
+                return fail_with(said.error().message, 2);
+            for (const auto& line : *said)
+                std::printf("%s\n", line.c_str());
+        } else {
+            const auto eq = args[i].find('=');
+            if (eq == std::string::npos)
+                return fail_with("expected KEY=VALUE, not " + args[i], 2);
+            const auto key = args[i].substr(0, eq), text = args[i].substr(eq + 1);
+            bool found = false;
+            for (auto& f : fields_of(save, n))
+                if (f.key == key && f.set) {
+                    const auto value = f.read(text);
+                    if (!value)
+                        return fail_with(key + " does not take " + text, 2);
+                    f.set(*value);
+                    found = true;
+                    break;
+                }
+            if (!found)
+                return fail_with("no field " + key + " (see: saveed show FILE)", 2);
+        }
+    }
+    auto before = save_file::parse(*original);
+    for (const auto& line : differences(**before, save, n))
+        std::printf("%s\n", line.c_str());
+    if (save.bytes() == *original) {
+        std::puts("nothing to change");
+        return 0;
+    }
+    if (dry)
+        return 0;
+    auto done = write_save_file(save, path, *original);
+    if (!done)
+        return fail_with(done.error().message, 3);
+    std::printf("written; the old file is %s\n", done->string().c_str());
+    return 0;
+}

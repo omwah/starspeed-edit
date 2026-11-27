@@ -1,0 +1,473 @@
+#include "save.h"
+
+#include "formats/original/sav.h"
+#include "games/common/survey/survey.h"
+#include "games/common/world/world_fields.h"
+#include "games/common/world/world_save.h"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <chrono>
+#include <ctime>
+#include <fcntl.h>
+#include <fstream>
+#include <unistd.h>
+
+namespace saveed {
+
+using starspeed::core::errc;
+using starspeed::core::fail;
+namespace formats = starspeed::formats;
+namespace common = starspeed::games::common;
+using F = formats::original_save;
+using json = nlohmann::json;
+namespace fs = std::filesystem;
+
+namespace {
+
+// Where the five groups sit in the ship's 167 bytes: two bytes between groups are not in a .SAV.
+constexpr std::array<std::size_t, 5> group_bytes{30, 36, 39, 39, 21};
+
+class sav_save final : public save_file {
+public:
+    static result<std::unique_ptr<save_file>> make(const std::string& text) {
+        auto out = std::make_unique<sav_save>();
+        auto loaded = out->restore(text);
+        if (!loaded)
+            return std::unexpected(loaded.error());
+        return std::unique_ptr<save_file>(std::move(out));
+    }
+
+    result<void> restore(const std::string& text) override {
+        const std::vector<std::uint8_t> data(text.begin(), text.end());
+        auto parsed = formats::parse_sav(data);
+        if (!parsed)
+            return std::unexpected(parsed.error());
+        data_ = data;
+        version_ = parsed->version;
+        n_ = parsed->cluster.systems.size();
+        std::size_t at = 4 + n_ * 97;
+        for (std::size_t f = 0; f < F::field_count; ++f) {
+            at_[f] = at;
+            const auto [size, count] = formats::sav_field_shape(static_cast<F::field>(f), version_);
+            at += std::size_t{size} * count;
+        }
+        if (at > data_.size())
+            return fail(errc::bad_format, "saved game: shorter than its blocks");
+        if (u8(at_[F::current_system]) >= n_)
+            return fail(errc::bad_format, "saved game: the ship is at a system the cluster lacks");
+        return {};
+    }
+
+    bool hyperspeed() const override { return version_ == 3; }
+    bool original_format() const override { return true; }
+
+    int get(supply s) const override { return u16(at_[supply_field(s)]); }
+    void set(supply s, int v) override { put16(at_[supply_field(s)], v); }
+    int resource(int r) const override { return u16(at_[F::resource_counts] + 2u * r); }
+    void set_resource(int r, int v) override { put16(at_[F::resource_counts] + 2u * r, v); }
+
+    bool has_ship() const override { return true; }
+    ship_systems ship() const override {
+        ship_systems s;
+        std::size_t raw = 0;
+        for (std::size_t g = 0; g < 5; ++g) {
+            for (std::size_t i = 0; i < group_bytes[g]; ++i)
+                s.raw[raw++] = data_[at_[F::ship_group_0 + g] + i];
+            if (g == 2 || g == 3)
+                ++raw;
+        }
+        for (std::size_t k = 0; k < s.kind_counts.size(); ++k)
+            s.kind_counts[k] = data_[at_[F::kind_counts] + k];
+        for (std::size_t k = 0; k < s.spares.size(); ++k)
+            s.spares[k] = static_cast<std::int16_t>(u16(at_[F::spares] + 2 * k));
+        for (std::size_t k = 0; k < s.flash.size(); ++k)
+            s.flash[k] = static_cast<std::int16_t>(u16(at_[F::eight_words] + 2 * k));
+        return s;
+    }
+    void set_ship(const ship_systems& s) override {
+        std::size_t raw = 0;
+        for (std::size_t g = 0; g < 5; ++g) {
+            for (std::size_t i = 0; i < group_bytes[g]; ++i)
+                data_[at_[F::ship_group_0 + g] + i] = s.raw[raw++];
+            if (g == 2 || g == 3)
+                ++raw;
+        }
+        for (std::size_t k = 0; k < s.kind_counts.size(); ++k)
+            data_[at_[F::kind_counts] + k] = s.kind_counts[k];
+        for (std::size_t k = 0; k < s.spares.size(); ++k)
+            put16(at_[F::spares] + 2 * k, s.spares[k]);
+        for (std::size_t k = 0; k < s.flash.size(); ++k)
+            put16(at_[F::eight_words] + 2 * k, s.flash[k]);
+    }
+    void set_slot_row(int group, int slot, int row) override {
+        if (const auto at = slot_record(group, slot))
+            data_[at + (version_ == 3 ? 1 : 15)] = static_cast<std::uint8_t>(row);
+    }
+    int slot_row(int group, int slot) const override {
+        const auto at = slot_record(group, slot);
+        return at ? data_[at + (version_ == 3 ? 1 : 15)] : -1;
+    }
+    int slot_column(int group, int slot) const override {
+        const auto at = slot_record(group, slot);
+        return at ? data_[at + (version_ == 3 ? 0 : 14)] : -1;
+    }
+
+    int systems() const override { return static_cast<int>(n_); }
+    std::string system_name(int i) const override {
+        std::string name;
+        for (std::size_t k = 14; k < 44 && data_[record(i) + k] != 0; ++k)
+            name += static_cast<char>(data_[record(i) + k]);
+        return name;
+    }
+    int system_race(int i) const override { return data_[record(i) + 10]; }
+    bool surveyed(int i) const override { return data_[record(i) + 46] != 0; }
+    void set_surveyed(int i, bool v) override { data_[record(i) + 46] = v ? 1 : 0; }
+    std::uint8_t deposit(int i, int k) const override { return data_[deposits(i) + k]; }
+    void set_deposit(int i, int k, std::uint8_t v) override { data_[deposits(i) + k] = v; }
+    int current_system() const override { return u8(at_[F::current_system]); }
+    void set_current_system(int i) override {
+        data_[at_[F::current_system]] = static_cast<std::uint8_t>(i);
+        constexpr std::array<F::field, 3> place{F::first_unknown, F::second_unknown, F::third_unknown};
+        for (std::size_t a = 0; a < 3; ++a)
+            put16(at_[place[a]], u16(record(i) + 2 * a));
+    }
+    int destination() const override { return u8(at_[F::destination]); }
+    void set_destination(int i) override { data_[at_[F::destination]] = static_cast<std::uint8_t>(i); }
+
+    int race_byte(int race, int offset) const override { return data_[race_at(race, offset)]; }
+    void set_race_byte(int race, int offset, int v) override {
+        data_[race_at(race, offset)] = static_cast<std::uint8_t>(v);
+    }
+
+    int cluster() const override { return u16(at_[F::last_system_state]); }
+    int goal() const override {
+        const int c = cluster();
+        return c >= 0 && c < 3 ? u16(at_[F::triple] + 2u * c) : 10;
+    }
+    int colony_flag() const override { return version_ == 3 ? u16(at_[F::unknown_g]) : -1; }
+    void set_colony_flag(int v) override {
+        if (version_ == 3)
+            put16(at_[F::unknown_g], v);
+    }
+    bool congratulated() const override { return u16(at_[F::congratulated]) != 0; }
+    void set_congratulated(bool v) override { put16(at_[F::congratulated], v ? 1 : 0); }
+
+    std::string bytes() const override { return {data_.begin(), data_.end()}; }
+
+private:
+    // Where a slot's record is (0: nowhere). The records are in blocks for groups 1, 2, 3, 4, 0: sixteen bytes each in
+    // the first game, two in the second.
+    std::size_t slot_record(int group, int slot) const {
+        const std::size_t block = F::hold_a + static_cast<std::size_t>(group == 0 ? 4 : group - 1);
+        const auto [size, count] = formats::sav_field_shape(static_cast<F::field>(block), version_);
+        for (std::size_t i = 0; i < count; ++i)
+            if (record_slot[static_cast<std::size_t>(group)][i] == slot)
+                return at_[block] + i * size;
+        return 0;
+    }
+    static F::field supply_field(supply s) {
+        return s == supply::fuel ? F::fuel : s == supply::missiles ? F::missiles : F::engine_class;
+    }
+    std::uint8_t u8(std::size_t at) const { return data_[at]; }
+    std::uint16_t u16(std::size_t at) const {
+        return static_cast<std::uint16_t>(data_[at] | data_[at + 1] << 8);
+    }
+    void put16(std::size_t at, int v) {
+        data_[at] = static_cast<std::uint8_t>(v & 0xff);
+        data_[at + 1] = static_cast<std::uint8_t>((v >> 8) & 0xff);
+    }
+    std::size_t record(int i) const { return 4 + 50u * static_cast<std::size_t>(i); }
+    std::size_t deposits(int i) const { return 4 + n_ * 86 + 11u * static_cast<std::size_t>(i); }
+    std::size_t race_at(int race, int offset) const {
+        return at_[F::race_records] + 29u * static_cast<std::size_t>(race - 2) + static_cast<std::size_t>(offset);
+    }
+
+    std::vector<std::uint8_t> data_;
+    std::uint16_t version_ = 0;
+    std::size_t n_ = 0;
+    std::array<std::size_t, F::field_count> at_{};
+};
+
+class port_save final : public save_file {
+public:
+    static result<std::unique_ptr<save_file>> make(const std::string& text) {
+        auto out = std::make_unique<port_save>();
+        auto loaded = out->restore(text);
+        if (!loaded)
+            return std::unexpected(loaded.error());
+        return std::unique_ptr<save_file>(std::move(out));
+    }
+
+    result<void> restore(const std::string& text) override {
+        auto doc = json::parse(text, nullptr, false);
+        if (doc.is_discarded() || !doc.is_object() || doc.value("format", "") != "starspeed-save")
+            return fail(errc::bad_format, "not a saved game");
+        if (doc.value("version", 0) != 1)
+            return fail(errc::unsupported, "a saved game of a version this editor does not know");
+        const std::string game = doc.value("game", "");
+        if (!game.starts_with("lightspeed") && !game.starts_with("hyperspeed"))
+            return fail(errc::unsupported, "a saved game of another game: " + game);
+        // (The port's own reader is the judge of whether the document is whole.)
+        {
+            auto serializers = starspeed::games::world_serializers();
+            entt::registry scratch;
+            auto read = starspeed::save::read_save(doc, serializers, scratch);
+            if (!read)
+                return std::unexpected(read.error());
+        }
+        doc_ = std::move(doc);
+        hyperspeed_ = game.starts_with("hyperspeed");
+        player_ = -1;
+        std::vector<std::pair<int, int>> found; // (place in the cluster file, entity)
+        auto& entities = doc_["entities"];
+        for (int e = 0; e < static_cast<int>(entities.size()); ++e) {
+            if (entities[e].contains("player_tag"))
+                player_ = e;
+            if (entities[e].contains("star_system_info") && entities[e].contains("system_deposits"))
+                found.emplace_back(entities[e]["star_system_info"].value("index", e), e);
+        }
+        if (player_ < 0 || found.empty())
+            return fail(errc::bad_format, "saved game: no player or no star systems");
+        std::sort(found.begin(), found.end());
+        order_.clear();
+        for (const auto& [index, e] : found)
+            order_.push_back(e);
+        return {};
+    }
+
+    bool hyperspeed() const override { return hyperspeed_; }
+    bool original_format() const override { return false; }
+
+    int get(supply s) const override {
+        const auto& p = doc_["entities"][player_];
+        if (s == supply::pods)
+            return p.contains("mining_hold") ? p["mining_hold"].value("pods", 0)
+                                             : starspeed::games::survey::starting_pods;
+        const char* key = s == supply::fuel ? "fuel" : "missiles";
+        return p.contains("ship_cargo") ? p["ship_cargo"].value(key, 0) : 0;
+    }
+    void set(supply s, int v) override {
+        auto& p = player();
+        if (s == supply::pods) {
+            if (!p.contains("mining_hold"))
+                p["mining_hold"] = {{"pods", v}, {"stock", std::array<int, 5>{}}};
+            p["mining_hold"]["pods"] = v;
+            return;
+        }
+        if (p.contains("ship_cargo"))
+            p["ship_cargo"][s == supply::fuel ? "fuel" : "missiles"] = v;
+    }
+    int resource(int r) const override {
+        const auto& p = doc_["entities"][player_];
+        return p.contains("ship_cargo") ? p["ship_cargo"]["resources"][r].get<int>() : 0;
+    }
+    void set_resource(int r, int v) override {
+        if (player().contains("ship_cargo"))
+            player()["ship_cargo"]["resources"][r] = v;
+    }
+
+    bool has_ship() const override {
+        if (!doc_.contains("ship"))
+            return false;
+        const auto& s = doc_["ship"];
+        const auto sized = [&](const char* key, std::size_t n) {
+            return s.contains(key) && s[key].is_array() && s[key].size() == n;
+        };
+        return sized("raw", ship_systems::length) && sized("kinds", ship_systems::kinds) &&
+               sized("spares", ship_systems::spare_cells) && sized("flash", 8);
+    }
+    ship_systems ship() const override {
+        ship_systems out;
+        if (!has_ship())
+            return out;
+        const auto fill = [&](const char* key, auto& into) {
+            for (std::size_t i = 0; i < into.size(); ++i)
+                into[i] = static_cast<std::remove_reference_t<decltype(into[i])>>(doc_["ship"][key][i].get<int>());
+        };
+        fill("raw", out.raw);
+        fill("kinds", out.kind_counts);
+        fill("spares", out.spares);
+        fill("flash", out.flash);
+        return out;
+    }
+    void set_ship(const ship_systems& s) override {
+        if (!has_ship())
+            return;
+        const auto before = ship();
+        const auto put = [&](const char* key, const auto& from) {
+            for (std::size_t i = 0; i < from.size(); ++i)
+                doc_["ship"][key][i] = static_cast<int>(from[i]);
+        };
+        put("raw", s.raw);
+        put("kinds", s.kind_counts);
+        put("spares", s.spares);
+        put("flash", s.flash);
+        // The cargo keeps its own count of the seventeen components and the data casings, by item.
+        auto& p = player();
+        if (p.contains("ship_cargo"))
+            for (std::size_t item = 0; item < p["ship_cargo"]["components"].size() && item < cells_.size(); ++item)
+                if (s.spares[cells_[item]] != before.spares[cells_[item]])
+                    p["ship_cargo"]["components"][item] = static_cast<int>(s.spares[cells_[item]]);
+    }
+
+    int systems() const override { return static_cast<int>(order_.size()); }
+    std::string system_name(int i) const override { return info(i).value("name", ""); }
+    int system_race(int i) const override { return info(i).value("race", 0); }
+    bool surveyed(int i) const override { return info(i)["trailer"][2].get<int>() != 0; }
+    void set_surveyed(int i, bool v) override { system(i)["star_system_info"]["trailer"][2] = v ? 1 : 0; }
+    std::uint8_t deposit(int i, int k) const override {
+        return static_cast<std::uint8_t>(doc_["entities"][order_[i]]["system_deposits"][k].get<int>());
+    }
+    void set_deposit(int i, int k, std::uint8_t v) override { system(i)["system_deposits"][k] = v; }
+    int current_system() const override {
+        const auto& p = doc_["entities"][player_];
+        if (p.contains("location")) {
+            const int e = p["location"].value("system", -1);
+            for (int i = 0; i < systems(); ++i)
+                if (order_[i] == e)
+                    return i;
+        }
+        return 0;
+    }
+    void set_current_system(int i) override {
+        player()["location"]["system"] = order_[i];
+        if (doc_.contains("ship")) {
+            doc_["ship"]["space"] = {info(i).value("x", 0), info(i).value("y", 0), info(i).value("z", 0)};
+            doc_["ship"]["adrift"] = false;
+        }
+    }
+    int destination() const override {
+        const int chosen = static_cast<int>(variable("chart.selected", 0));
+        return chosen > 0 && chosen <= systems() ? chosen - 1 : current_system();
+    }
+    void set_destination(int i) override { set_variable("chart.selected", i + 1); }
+
+    int race_byte(int race, int offset) const override {
+        return static_cast<int>(variable(common::race_field(race, static_cast<unsigned>(offset)), 0));
+    }
+    void set_race_byte(int race, int offset, int v) override {
+        set_variable(common::race_field(race, static_cast<unsigned>(offset)), v);
+        if (offset == 8) // (a treaty is also kept under the race's number)
+            set_variable("treaty." + std::to_string(race), v != 0 ? 1 : 0);
+    }
+
+    int cluster() const override { return doc_.value("cluster", 1); }
+    bool congratulated() const override { return variable("status.congratulated", 0) != 0; }
+    void set_congratulated(bool v) override { set_variable("status.congratulated", v ? 1 : 0); }
+
+    // (`dump(2)` is how the port writes its saves: keys sorted, two spaces, no newline at the end.)
+    std::string bytes() const override { return doc_.dump(2); }
+
+    /// Which spare cell each item of the cargo is.
+    static constexpr std::array<std::size_t, 18> cells_{0, 1, 12, 23, 2, 3, 14, 4, 15, 5, 6, 7, 8, 19, 30, 9, 20, 10};
+
+private:
+    json& player() { return doc_["entities"][player_]; }
+    json& system(int i) { return doc_["entities"][order_[i]]; }
+    const json& info(int i) const { return doc_["entities"][order_[i]]["star_system_info"]; }
+    // A variable by its name now, or under the name an older save gave it (`raw.<hex>`).
+    std::string key_of(const std::string& name) const {
+        const auto& p = doc_["entities"][player_];
+        if (!p.contains("variables") || p["variables"].contains(name))
+            return name;
+        const auto address = common::variable_address(name);
+        if (address)
+            for (const auto& [k, v] : p["variables"].items())
+                if (k.starts_with("raw.") && common::variable_address(k) == address)
+                    return k;
+        return name;
+    }
+    std::int64_t variable(const std::string& name, std::int64_t otherwise) const {
+        const auto& p = doc_["entities"][player_];
+        const auto key = key_of(name);
+        return p.contains("variables") && p["variables"].contains(key) ? p["variables"][key].get<std::int64_t>()
+                                                                       : otherwise;
+    }
+    void set_variable(const std::string& name, std::int64_t v) {
+        const auto key = key_of(name);
+        player()["variables"][key] = v;
+    }
+
+    json doc_;
+    bool hyperspeed_ = false;
+    int player_ = -1;
+    std::vector<int> order_; ///< the entity of each system, in the cluster file's order
+};
+
+} // namespace
+
+int save_file::goal() const {
+    // (Five of each in the first cluster, ten in those after: what a .SAV says for itself.)
+    const int c = cluster();
+    return c <= 0 ? 0 : c == 1 ? 5 : 10;
+}
+
+result<std::unique_ptr<save_file>> save_file::parse(const std::string& bytes) {
+    const auto first = bytes.find_first_not_of(" \t\r\n");
+    if (first != std::string::npos && bytes[first] == '{')
+        return port_save::make(bytes);
+    return sav_save::make(bytes);
+}
+
+result<std::string> read_file(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+        return fail(errc::not_found, "cannot read " + path.string());
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+result<std::unique_ptr<save_file>> save_file::open(const fs::path& path) {
+    auto text = read_file(path);
+    if (!text)
+        return std::unexpected(text.error());
+    return parse(*text);
+}
+
+result<fs::path> write_save_file(const save_file& save, const fs::path& path, const std::string& expected, bool force) {
+    std::error_code ec;
+    const auto target = fs::is_symlink(path, ec) ? fs::canonical(path, ec) : path;
+    auto now = read_file(target);
+    if (!now)
+        return std::unexpected(now.error());
+    if (*now != expected && !force)
+        return fail(errc::invalid, target.string() + " has changed since it was read (did the game save over it?)");
+    const std::string text = save.bytes();
+    if (auto check = save_file::parse(text); !check)
+        return std::unexpected(check.error());
+
+    // The copy of what was there: <name>.saveed-<time>.bak, numbered if there is one already.
+    const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    char stamp[32];
+    std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", std::localtime(&t));
+    fs::path backup = target.string() + ".saveed-" + stamp + ".bak";
+    for (int n = 2; fs::exists(backup); ++n)
+        backup = target.string() + ".saveed-" + stamp + "-" + std::to_string(n) + ".bak";
+    fs::copy_file(target, backup, ec);
+    if (ec)
+        return fail(errc::io, "cannot back up to " + backup.string() + ": " + ec.message());
+
+    const fs::path temp = target.string() + ".saveed-tmp";
+    const int fd = ::open(temp.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0)
+        return fail(errc::io, "cannot write " + temp.string());
+    std::size_t done = 0;
+    while (done < text.size()) {
+        const auto n = ::write(fd, text.data() + done, text.size() - done);
+        if (n <= 0)
+            break;
+        done += static_cast<std::size_t>(n);
+    }
+    const bool good = done == text.size() && ::fsync(fd) == 0;
+    ::close(fd);
+    if (good)
+        fs::rename(temp, target, ec);
+    if (!good || ec) {
+        fs::remove(temp, ec);
+        return fail(errc::io, "cannot write " + target.string());
+    }
+    return backup;
+}
+
+} // namespace saveed
