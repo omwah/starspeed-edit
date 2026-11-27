@@ -2,6 +2,7 @@
 #include "tui.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 using namespace saveed;
@@ -23,6 +24,9 @@ constexpr const char* usage = R"(starspeed-saveed: edit saved games of Lightspee
   --data DIR     a folder holding the game, for the names (also STARSPEED_DATA_LS, _HS)
   --saves DIR    one more folder to look for saves in
   --dry-run      say what would change and write nothing
+  --color=256|8|none    the editor's colours (also SAVEED_COLOR; NO_COLOR is honoured)
+  --theme=dark|light    for the terminal's background (also SAVEED_THEME)
+  --ascii               plain characters only (also SAVEED_ASCII=1)
 
 Writing keeps the old file beside the new one as FILE.saveed-TIME.bak.
 )";
@@ -34,11 +38,31 @@ int fail_with(const std::string& message, int code = 1) {
 
 } // namespace
 
+// What --color and --theme say; false for a value they do not take.
+bool look_option(ui::look_options& look, const std::string& name, const std::string& value) {
+    if (name == "color") {
+        if (value != "256" && value != "8" && value != "none")
+            return false;
+        look.colours = value == "256" ? ui::depth::c256 : value == "8" ? ui::depth::c8 : ui::depth::none;
+        return true;
+    }
+    if (value != "dark" && value != "light")
+        return false;
+    look.light = value == "light";
+    return true;
+}
+
 int main(int argc, char** argv) {
     std::vector<std::string> args;
     std::vector<fs::path> data, saves;
     std::string race;
     bool dry = false;
+    ui::look_options look;
+    for (const auto& [variable, name] : {std::pair{"SAVEED_COLOR", "color"}, std::pair{"SAVEED_THEME", "theme"}})
+        if (const char* v = std::getenv(variable); v && *v && !look_option(look, name, v))
+            return fail_with(std::string(variable) + " does not take " + v, 2);
+    if (const char* v = std::getenv("SAVEED_ASCII"); v && *v && std::string(v) != "0")
+        look.ascii = true;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if ((a == "--data" || a == "--saves" || a == "--race") && i + 1 >= argc)
@@ -51,7 +75,13 @@ int main(int argc, char** argv) {
             race = argv[++i];
         else if (a == "--dry-run")
             dry = true;
-        else if (a == "--help" || a == "-h" || a == "help")
+        else if (a == "--ascii")
+            look.ascii = true;
+        else if (a.starts_with("--color=") || a.starts_with("--theme=")) {
+            const auto eq = a.find('=');
+            if (!look_option(look, a.substr(2, eq - 2), a.substr(eq + 1)))
+                return fail_with("unknown value in " + a, 2);
+        } else if (a == "--help" || a == "-h" || a == "help")
             return std::fputs(usage, stdout), 0;
         else if (a.starts_with("--"))
             return fail_with("unknown option " + a, 2);
@@ -78,7 +108,7 @@ int main(int argc, char** argv) {
     if (!known) {
         if (args.size() > 1)
             return fail_with("unknown command " + command, 2);
-        return run_tui(command, data, saves);
+        return run_tui(command, data, saves, look);
     }
     if (args.size() < 2)
         return fail_with(command + " needs a file", 2);
@@ -100,7 +130,7 @@ int main(int argc, char** argv) {
             if (f.section != section)
                 std::printf("\n== %s\n", (section = f.section).c_str()), group.clear();
             if (f.group != group)
-                std::printf("  %s\n", (group = f.group).c_str());
+                std::printf("  %s%s\n", (group = f.group).c_str(), f.tag.empty() ? "" : ("  (" + f.tag + ")").c_str());
             std::printf("    %-34s %-22s %s\n", f.label.c_str(), f.show(f.get()).c_str(), f.set ? f.key.c_str() : "");
         }
         return 0;

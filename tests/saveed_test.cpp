@@ -8,9 +8,11 @@
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "vfs/vfs.h"
 
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <set>
 
 using namespace saveed;
 namespace fs = std::filesystem;
@@ -94,6 +96,54 @@ struct port {
     }
 };
 
+// Proper case, and that it moves no key.
+void check_names() {
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {"FAST BURNER", "Fast Burner"},
+        {"HIGH ENERGY BLASTER", "High Energy Blaster"},
+        {"FORMER BROODMASTER HOME", "Former Broodmaster Home"},
+        {"PLANET 1342", "Planet 1342"},
+        {"COLD SYSTEM 1 #2", "Cold System 1 #2"},
+        {"RESOURCES IN THE HOLD", "Resources in the Hold"},
+        {"SHIP IS AT", "Ship Is At"},
+        {"TRAJAN'S 2ND COLONY III", "Trajan's 2nd Colony III"},
+        {"O'NEIL MCCOY (BROODMASTER)", "O'Neil McCoy (Broodmaster)"},
+        {"HIGH-ENERGY", "High-Energy"}};
+    for (const auto& [in, out] : cases) {
+        CHECK(proper_case(in) == out, in + " -> " + proper_case(in));
+        CHECK(proper_case(out) == out, out);
+        CHECK(slug(proper_case(in)) == slug(in), in);
+    }
+    for (const bool hs : {false, true}) {
+        const char* data = std::getenv(hs ? "STARSPEED_DATA_HS" : "STARSPEED_DATA_LS");
+        const auto n = names::load(hs, data ? std::vector<fs::path>{data} : std::vector<fs::path>{});
+        for (const auto* list : {&n.items, &n.races})
+            for (const auto& name : *list)
+                CHECK(proper_case(name) == name, name);
+    }
+}
+
+// Every name of a save's fields is in proper case, and its values can still be typed in any case.
+void check_fields(save_file& save, const names& n, const std::string& context) {
+    std::set<std::string> keys;
+    for (auto& f : fields_of(save, n)) {
+        CHECK(keys.insert(f.key).second, context + " twice: " + f.key);
+        for (const auto* text : {&f.section, &f.group, &f.label, &f.tag})
+            CHECK(proper_case(*text) == *text, context + " " + *text);
+        for (const auto& c : f.choices) {
+            CHECK(proper_case(c.name) == c.name, context + " " + c.name);
+            std::string upper = c.name, lower = c.name;
+            for (auto& ch : upper)
+                ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+            for (auto& ch : lower)
+                ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            // (Names shared by two choices give the first; a number is read as a number.)
+            for (const auto& typed : {upper, lower, slug(c.name)})
+                CHECK(f.read(typed).has_value(), context + " " + f.key + " " + typed);
+        }
+    }
+}
+
 void try_save(const fs::path& original, const fs::path& dir) {
     const std::string context = original.string();
     const auto text = read_file(original);
@@ -113,6 +163,8 @@ void try_save(const fs::path& original, const fs::path& dir) {
         if (f.set && !f.key.starts_with("slot.") && f.key != "at" && f.key != "course")
             f.set(f.get());
     CHECK(save.bytes() == *text, context);
+
+    check_fields(save, n, context);
 
     // Edits read back, and undo gives the file back.
     apply(save, n, context);
@@ -194,6 +246,7 @@ void try_save(const fs::path& original, const fs::path& dir) {
 } // namespace
 
 int main() {
+    check_names();
     const char* folders = std::getenv("SAVEED_SAVES");
     if (!folders) {
         std::puts("SAVEED_SAVES is not set");

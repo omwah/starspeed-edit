@@ -34,34 +34,19 @@ const std::array<std::vector<int>, 5> slot_columns{{
 constexpr std::array<const char*, 5> group_names{"Thruster Bay", "Screen Generators", "Blaster Turret Bay",
                                                  "Spindrive", "Main Gun"};
 constexpr std::array<const char*, 5> group_keys{"thruster", "screen", "blaster", "spindrive", "gun"};
-constexpr std::array<const char*, 11> column_names{"TURBINE", "BURNER",    "ACCELERATOR", "BLASTER",
-                                                   "SECONDARY", "RADIATOR", "LINKAGE",    "CONVERTER",
-                                                   "TARGETER",  "NAVIGATOR", "DATA CASINGS"};
+constexpr std::array<const char*, 11> column_names{"Turbine", "Burner",    "Accelerator", "Blaster",
+                                                   "Secondary", "Radiator", "Linkage",    "Converter",
+                                                   "Targeter",  "Navigator", "Data Casings"};
 // The item of each spare cell (row * 11 + column), by item number.
 constexpr std::array<std::size_t, 18> item_cells{0, 1, 12, 23, 2, 3, 14, 4, 15, 5, 6, 7, 8, 19, 30, 9, 20, 10};
 
-const std::vector<choice> no_yes{{0, "no"}, {1, "yes"}};
+const std::vector<choice> no_yes{{0, "No"}, {1, "Yes"}};
 
 std::string lower(std::string s) {
     for (auto& c : s)
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
 }
-
-// The names of the systems, with a number on those that share one.
-std::vector<std::string> system_titles(const save_file& save) {
-    std::vector<std::string> out;
-    std::map<std::string, int> seen;
-    for (int i = 0; i < save.systems(); ++i) {
-        auto name = save.system_name(i);
-        if (const int n = ++seen[name]; n > 1)
-            name += " #" + std::to_string(n);
-        out.push_back(name);
-    }
-    return out;
-}
-
-int race_count(const save_file& save) { return save.hyperspeed() ? 29 : 17; }
 
 // A slot: 1..3 the tier fitted, 0 empty, -1 knocked out.
 int slot_value(const save_file& save, int g, int s) {
@@ -91,15 +76,51 @@ void settle(ship_systems& ship) {
     ship.refresh();
 }
 
-int colonies(const save_file& save) {
-    int n = 0;
-    for (int i = 0; i < save.systems(); ++i)
-        for (int k = 0; k < deposits_per_system; ++k)
-            n += save.deposit(i, k) == (mined_bit | colony_site);
-    return n;
-}
+int colony_count(const save_file& save) { return static_cast<int>(colony_places(save).size()); }
 
 } // namespace
+
+std::vector<std::string> system_titles(const save_file& save) {
+    std::vector<std::string> out;
+    // The keys the names make by themselves: a number given to a second of a name must make none of them.
+    std::set<std::string> taken;
+    for (int i = 0; i < save.systems(); ++i)
+        taken.insert(slug(save.system_name(i)));
+    std::set<std::string> seen;
+    for (int i = 0; i < save.systems(); ++i) {
+        const auto name = proper_case(save.system_name(i));
+        auto title = name;
+        if (!seen.insert(slug(name)).second)
+            for (int n = 2;; ++n) {
+                title = name + " #" + std::to_string(n);
+                if (taken.insert(slug(title)).second)
+                    break;
+            }
+        out.push_back(title);
+    }
+    return out;
+}
+
+int race_count(const save_file& save) { return save.hyperspeed() ? 29 : 17; }
+
+bool race_here(const save_file& save, int race) {
+    for (int i = 0; i < save.systems(); ++i)
+        if (save.system_race(i) == race)
+            return true;
+    return false;
+}
+
+std::vector<std::pair<int, int>> colony_places(const save_file& save) {
+    std::vector<std::pair<int, int>> out;
+    for (int i = 0; i < save.systems(); ++i)
+        for (int k = 0; k < deposits_per_system; ++k)
+            if (save.deposit(i, k) == (mined_bit | colony_site))
+                out.emplace_back(i, k);
+    return out;
+}
+
+std::string ship_system_name(int g) { return group_names[static_cast<std::size_t>(g)]; }
+std::string component_kind_name(int c) { return column_names[static_cast<std::size_t>(c)]; }
 
 std::string slug(const std::string& text) {
     std::string out;
@@ -116,11 +137,11 @@ std::string slug(const std::string& text) {
 
 std::string names::race(int r) const {
     if (r == 0)
-        return "no one";
+        return "No One";
     if (r == 1)
-        return "HUMAN";
+        return "Human";
     const auto i = static_cast<std::size_t>(r - 2);
-    return i < races.size() ? races[i] : "race " + std::to_string(r);
+    return i < races.size() ? races[i] : "Race " + std::to_string(r);
 }
 
 std::string names::item(int row, int column) const {
@@ -136,12 +157,12 @@ names names::fallback(bool hyperspeed) {
     for (std::size_t i = 0; i < item_cells.size(); ++i) {
         const auto column = item_cells[i] % 11, row = item_cells[i] / 11;
         out.items.push_back(column_names[column] +
-                            (tiers[column] > 1 ? " tier " + std::to_string(row + 1) : std::string()));
+                            (tiers[column] > 1 ? " Tier " + std::to_string(row + 1) : std::string()));
     }
-    for (const char* extra : {"FUEL", "RADIOACTIVE", "WATER", "ORGANIC", "METAL"})
+    for (const char* extra : {"Fuel", "Radioactive", "Water", "Organic", "Metal"})
         out.items.emplace_back(extra);
     for (int r = 2; r < (hyperspeed ? 31 : 19); ++r)
-        out.races.push_back("RACE " + std::to_string(r));
+        out.races.push_back("Race " + std::to_string(r));
     return out;
 }
 
@@ -169,10 +190,10 @@ names names::load(bool hyperspeed, const std::vector<fs::path>& dirs) {
         names out;
         for (int i = 0; i < 23; ++i)
             if (const auto* s = content->strings.find("item.name." + std::to_string(i)))
-                out.items.push_back(*s);
+                out.items.push_back(proper_case(*s));
         for (int i = 0; i < (hyperspeed ? 29 : 17); ++i)
             if (const auto* s = content->strings.find("race.name." + std::to_string(i)))
-                out.races.push_back(*s);
+                out.races.push_back(proper_case(*s));
         if (out.items.size() != 23 || out.races.empty())
             continue;
         out.from_game = true;
@@ -230,7 +251,7 @@ std::optional<int> field::read(const std::string& text) const {
 }
 
 const std::vector<std::string>& sections() {
-    static const std::vector<std::string> list{"Supplies", "Engine room", "Spares", "Systems", "Races", "Expedition"};
+    static const std::vector<std::string> list{"Supplies", "Engine Room", "Spares", "Systems", "Races", "Expedition"};
     return list;
 }
 
@@ -242,6 +263,7 @@ std::vector<field> fields_of(save_file& save, const names& n) {
         field f;
         f.section = std::move(section), f.group = std::move(group), f.key = std::move(key), f.label = std::move(label);
         f.max = max, f.top = top, f.get = std::move(get), f.set = std::move(set);
+        f.scale = top;
         if (!note.empty())
             f.note = [note] { return note; };
         out.push_back(std::move(f));
@@ -255,15 +277,19 @@ std::vector<field> fields_of(save_file& save, const names& n) {
         return out.back();
     };
 
+    // (What the screens need to know of the field just made.)
+    const auto last = [&]() -> field& { return out.back(); };
+
     // Supplies.
     number("Supplies", "Ship", "fuel", "Fuel", 500, 500, [s] { return s->get(supply::fuel); },
            [s](int v) { s->set(supply::fuel, v); }, "500 is full");
-    number("Supplies", "Ship", "missiles", "Missile chassis", 99, 10, [s] { return s->get(supply::missiles); },
-           [s](int v) { s->set(supply::missiles, v); }, "missiles, kamikazes and fighters; the base gives 10");
-    number("Supplies", "Ship", "pods", "Mining pods", 99, 3, [s] { return s->get(supply::pods); },
-           [s](int v) { s->set(supply::pods, v); }, "the base gives 3");
+    last().scale = 500;
+    number("Supplies", "Ship", "missiles", "Missile Chassis", 99, 10, [s] { return s->get(supply::missiles); },
+           [s](int v) { s->set(supply::missiles, v); }, "Missiles, kamikazes and fighters; the base gives 10");
+    number("Supplies", "Ship", "pods", "Mining Pods", 99, 3, [s] { return s->get(supply::pods); },
+           [s](int v) { s->set(supply::pods, v); }, "The base gives 3");
     if (save.has_ship())
-        number("Supplies", "Ship", "casings", "Data casings", 999, 10,
+        number("Supplies", "Ship", "casings", "Data Casings", 999, 10,
                [s] { return int{s->ship().spares[casings_column]}; },
                [s](int v) {
                    auto ship = s->ship();
@@ -272,9 +298,11 @@ std::vector<field> fields_of(save_file& save, const names& n) {
                });
     for (int r = 0; r < resource_count; ++r) {
         const auto name = n.items[static_cast<std::size_t>(19 + r)];
-        number("Supplies", "Resources in the hold", slug(name), name, 999, save.goal(),
+        number("Supplies", "Resources in the Hold", slug(name), name, 999, save.goal(),
                [s, r] { return s->resource(r); }, [s, r](int v) { s->set_resource(r, v); },
-               "the expedition asks for " + std::to_string(save.goal()));
+               "The expedition asks for " + std::to_string(save.goal()));
+        last().scale = save.goal();
+        last().where.resource = r;
     }
 
     // The engine room and the spares.
@@ -283,11 +311,11 @@ std::vector<field> fields_of(save_file& save, const names& n) {
             std::map<int, int> nth;
             for (int slot = 0; slot < ship_systems::group_size[static_cast<std::size_t>(g)]; ++slot) {
                 const int column = slot_columns[static_cast<std::size_t>(g)][static_cast<std::size_t>(slot)];
-                std::vector<choice> choices{{-1, "damaged"}, {0, "empty"}};
+                std::vector<choice> choices{{-1, "Damaged"}, {0, "Empty"}};
                 for (int t = 0; t < tiers[static_cast<std::size_t>(column)]; ++t)
                     choices.push_back({t + 1, n.item(t, column)});
                 const int which = ++nth[column];
-                auto& f = pick("Engine room", group_names[static_cast<std::size_t>(g)],
+                auto& f = pick("Engine Room", group_names[static_cast<std::size_t>(g)],
                                std::string("slot.") + group_keys[static_cast<std::size_t>(g)] + "." + std::to_string(slot),
                                std::string(column_names[static_cast<std::size_t>(column)]) + " " + std::to_string(which),
                                std::move(choices), [s, g, slot] { return slot_value(*s, g, slot); },
@@ -297,15 +325,24 @@ std::vector<field> fields_of(save_file& save, const names& n) {
                                    settle(ship);
                                    s->set_ship(ship);
                                });
+                f.kind = field_kind::slot;
+                f.where.ship_system = g, f.where.slot = slot, f.where.component = column;
+                f.where.tiers = tiers[static_cast<std::size_t>(column)];
+                f.state = [s, g, slot] {
+                    const auto ship = s->ship();
+                    if (ship.fitted_at(g, slot) == 0)
+                        return ship.stamp_at(g, slot) != 0 ? slot_state::damaged : slot_state::empty;
+                    return ship.working_at(g, slot) != 0 ? slot_state::working : slot_state::not_working;
+                };
                 f.note = [s, g, slot] {
                     const auto ship = s->ship();
                     return std::string(ship.fitted_at(g, slot) != 0 && ship.working_at(g, slot) == 0
-                                           ? "not working: something it hangs on is missing"
+                                           ? "Not working: something it hangs on is missing"
                                            : "");
                 };
             }
         }
-        auto& panels = pick("Engine room", "Panels broken by ramming", "panels", "Broken panels", {{0, "none"}},
+        auto& panels = pick("Engine Room", "Panels Broken by Ramming", "panels", "Broken Panels", {{0, "None"}},
                             [s] {
                                 const auto ship = s->ship();
                                 return static_cast<int>(std::count_if(ship.flash.begin(), ship.flash.end(),
@@ -318,7 +355,7 @@ std::vector<field> fields_of(save_file& save, const names& n) {
                                 ship.flash.fill(0);
                                 s->set_ship(ship);
                             });
-        panels.note = [] { return std::string("set to none to mend them"); };
+        panels.note = [] { return std::string("Set to None to mend them"); };
 
         for (int column = 0; column < columns; ++column)
             for (int t = 0; t < tiers[static_cast<std::size_t>(column)]; ++t) {
@@ -331,6 +368,8 @@ std::vector<field> fields_of(save_file& save, const names& n) {
                            ship.spares[cell] = static_cast<std::int16_t>(v);
                            s->set_ship(ship);
                        });
+                last().where.component = column, last().where.tier = t + 1;
+                last().where.tiers = tiers[static_cast<std::size_t>(column)];
             }
     }
 
@@ -339,86 +378,95 @@ std::vector<field> fields_of(save_file& save, const names& n) {
     std::vector<choice> places;
     for (int i = 0; i < save.systems(); ++i)
         places.push_back({i, titles[static_cast<std::size_t>(i)]});
-    pick("Systems", "The ship", "at", "Ship is at", places, [s] { return s->current_system(); },
-         [s](int v) { s->set_current_system(v); });
-    pick("Systems", "The ship", "course", "Course set to", places, [s] { return s->destination(); },
-         [s](int v) { s->set_destination(v); });
+    pick("Systems", "The Ship", "at", "Ship Is At", places, [s] { return s->current_system(); },
+         [s](int v) { s->set_current_system(v); })
+        .kind = field_kind::place;
+    pick("Systems", "The Ship", "course", "Course Set To", places, [s] { return s->destination(); },
+         [s](int v) { s->set_destination(v); })
+        .kind = field_kind::place;
     for (int i = 0; i < save.systems(); ++i) {
         const auto title = titles[static_cast<std::size_t>(i)];
-        const auto group = title + "  (" + n.race(save.system_race(i)) + ")";
+        const auto owner = n.race(save.system_race(i));
         const auto key = "system." + slug(title);
-        pick("Systems", group, key + ".surveyed", "Surveyed", no_yes, [s, i] { return int{s->surveyed(i)}; },
-             [s, i](int v) { s->set_surveyed(i, v != 0); });
+        auto& surveyed = pick("Systems", title, key + ".surveyed", "Surveyed", no_yes,
+                              [s, i] { return int{s->surveyed(i)}; }, [s, i](int v) { s->set_surveyed(i, v != 0); });
+        surveyed.kind = field_kind::yes_no, surveyed.where.star = i, surveyed.tag = owner;
         for (int k = 0; k < deposits_per_system; ++k) {
             const auto d = save.deposit(i, k);
             const int type = d & 0x0f;
             if (d == no_deposit || type > colony_site)
                 continue;
             const bool site = type == colony_site;
-            pick("Systems", group, key + ".deposit." + std::to_string(k + 1),
-                 "Body " + std::to_string(k + 1) + ": " +
-                     (site ? std::string("colony site") : n.items[static_cast<std::size_t>(19 + type)]),
-                 {{type, site ? "no colony" : "not mined"}, {type | mined_bit, site ? "colony founded" : "mined"}},
-                 [s, i, k] { return int{s->deposit(i, k)}; },
-                 [s, i, k](int v) { s->set_deposit(i, k, static_cast<std::uint8_t>(v)); });
+            auto& f = pick("Systems", title, key + ".deposit." + std::to_string(k + 1),
+                           "Body " + std::to_string(k + 1) + ": " +
+                               (site ? std::string("Colony Site") : n.items[static_cast<std::size_t>(19 + type)]),
+                           {{type, site ? "No Colony" : "Not Mined"},
+                            {type | mined_bit, site ? "Colony Founded" : "Mined"}},
+                           [s, i, k] { return int{s->deposit(i, k)}; },
+                           [s, i, k](int v) { s->set_deposit(i, k, static_cast<std::uint8_t>(v)); });
+            f.kind = field_kind::deposit, f.tag = owner;
+            f.where.star = i, f.where.body = k, f.where.resource = type;
         }
     }
 
-    // The races.
-    for (int r = 2; r < 2 + race_count(save); ++r) {
-        const auto name = n.race(r);
-        const auto key = "race." + slug(name);
-        int here = 0;
-        for (int i = 0; i < save.systems(); ++i)
-            here += save.system_race(i) == r;
-        const auto group = name + (here ? "  (in this cluster)" : "");
-        pick("Races", group, key + ".met", "Met", no_yes, [s, r] { return s->race_byte(r, 10) != 0 ? 1 : 0; },
-             [s, r](int v) { s->set_race_byte(r, 10, v); });
-        pick("Races", group, key + ".treaty", "Treaty signed", no_yes,
-             [s, r] { return s->race_byte(r, 8) != 0 ? 1 : 0; }, [s, r](int v) { s->set_race_byte(r, 8, v); });
-        number("Races", group, key + ".standing", "Standing", 24, 12, [s, r] { return s->race_byte(r, 1); },
-               [s, r](int v) { s->set_race_byte(r, 1, v); }, "1 to 24; what it means is the race's own");
-    }
-    // (Races that live here come first.)
-    std::stable_sort(out.begin(), out.end(), [](const field& a, const field& b) {
-        if (a.section != "Races" || b.section != "Races")
-            return false;
-        return a.group.ends_with("cluster)") && !b.group.ends_with("cluster)");
-    });
+    // The races, those that live here first.
+    for (const bool wanted : {true, false})
+        for (int r = 2; r < 2 + race_count(save); ++r) {
+            if (race_here(save, r) != wanted)
+                continue;
+            const auto name = n.race(r);
+            const auto key = "race." + slug(name);
+            const auto about = [&](int aspect, field_kind kind) {
+                out.back().tag = wanted ? "In This Cluster" : "";
+                out.back().kind = kind, out.back().where.race = r, out.back().where.aspect = aspect;
+            };
+            pick("Races", name, key + ".met", "Met", no_yes, [s, r] { return s->race_byte(r, 10) != 0 ? 1 : 0; },
+                 [s, r](int v) { s->set_race_byte(r, 10, v); });
+            about(0, field_kind::yes_no);
+            pick("Races", name, key + ".treaty", "Treaty Signed", no_yes,
+                 [s, r] { return s->race_byte(r, 8) != 0 ? 1 : 0; }, [s, r](int v) { s->set_race_byte(r, 8, v); });
+            about(1, field_kind::yes_no);
+            number("Races", name, key + ".standing", "Standing", 24, 12, [s, r] { return s->race_byte(r, 1); },
+                   [s, r](int v) { s->set_race_byte(r, 1, v); }, "What a standing means is the race's own");
+            out.back().scale = 24;
+            about(2, field_kind::number);
+        }
 
     // The expedition's end.
-    pick("Expedition", "Toward the ending", "congratulated", "Goals page has been read", no_yes,
+    pick("Expedition", "Toward the Ending", "congratulated", "Goals Page Has Been Read", no_yes,
          [s] { return int{s->congratulated()}; }, [s](int v) { s->set_congratulated(v != 0); });
     if (save.colony_flag() >= 0)
-        pick("Expedition", "Toward the ending", "colony-flag", "A colony has been founded", no_yes,
+        pick("Expedition", "Toward the Ending", "colony-flag", "A Colony Has Been Founded", no_yes,
              [s] { return s->colony_flag() != 0 ? 1 : 0; }, [s](int v) { s->set_colony_flag(v); });
     field status;
-    status.section = "Expedition", status.group = "Where it stands (read only)", status.key = "goals",
-    status.label = "Resource goals met";
+    status.section = "Expedition", status.group = "Where It Stands", status.tag = "Shown Only", status.key = "goals",
+    status.label = "Resource Goals Met";
+    status.kind = field_kind::status, status.scale = 4;
     status.get = [s] {
         int met = 0;
         for (int r = 0; r < resource_count; ++r)
             met += s->resource(r) >= s->goal();
         return met;
     };
-    status.note = [s] { return "of 4, at " + std::to_string(s->goal()) + " each"; };
+    status.note = [s] { return "Of 4, at " + std::to_string(s->goal()) + " each"; };
     out.push_back(status);
-    status.key = "colonies", status.label = "Colonies", status.get = [s] { return colonies(*s); };
-    status.note = [] { return std::string("founded on a colony site"); };
+    status.key = "colonies", status.label = "Colonies", status.scale = 0, status.get = [s] { return colony_count(*s); };
+    status.note = [] { return std::string("Founded on a colony site"); };
     out.push_back(status);
     return out;
 }
 
 const std::vector<preset>& presets() {
     static const std::vector<preset> list{
-        {"supplies", "Full supplies", "Fuel 500, missile chassis 10, at least 3 mining pods"},
-        {"best", "Best ship", "Every slot holds the best component, panels mended"},
-        {"repair", "Repair the ship", "Damaged slots refitted, panels mended"},
-        {"spares", "Stock spares", "At least 10 of every spare and of data casings"},
-        {"god", "Everything for the ship", "Full supplies, best ship and stocked spares"},
-        {"survey", "Survey every system", "All systems marked surveyed"},
-        {"friend", "Befriend a race", "Met, treaty signed, standing 12 (whether it trades is up to its talk)", true},
-        {"ending", "Near the ending", "Resource goals met, a colony founded, a mining pod in hand"},
+        {"supplies", "Full Supplies", "Fuel 500, missile chassis 10, at least 3 mining pods.", false, {0}},
+        {"best", "Best Ship", "Every slot holds the best component, panels mended.", false, {1}},
+        {"repair", "Repair the Ship", "Damaged slots refitted, panels mended.", false, {1}},
+        {"spares", "Stock Spares", "At least 10 of every spare and of data casings.", false, {0, 2}},
+        {"god", "Everything for the Ship", "Full supplies, best ship and stocked spares.", false, {0, 1, 2}},
+        {"survey", "Survey Every System", "All systems marked surveyed.", false, {3}},
+        {"friend", "Befriend a Race",
+         "Met, treaty signed, standing 12. Whether it trades is up to its talk.", true, {4}},
+        {"ending", "Near the Ending", "Resource goals met, a colony founded, a mining pod in hand.", false, {0, 3, 5}},
     };
     return list;
 }
@@ -433,7 +481,7 @@ result<std::vector<std::string>> apply_preset(save_file& save, const names& n, c
     };
     const auto refit = [&](bool best) {
         if (!save.has_ship()) {
-            said.push_back("this save keeps no ship, so the engine room is unchanged");
+            said.push_back("This save keeps no ship, so the engine room is unchanged.");
             return;
         }
         auto ship = save.ship();
@@ -478,14 +526,14 @@ result<std::vector<std::string>> apply_preset(save_file& save, const names& n, c
         save.set_race_byte(race, 10, 1);
         save.set_race_byte(race, 8, 1);
         save.set_race_byte(race, 1, 12);
-        said.push_back(n.race(race) + ": met, treaty signed, standing 12");
-        said.push_back("whether it offers trade is decided by its own talk, which may ask for more");
+        said.push_back(n.race(race) + ": met, treaty signed, standing 12.");
+        said.push_back("Whether it offers trade is decided by its own talk, which may ask for more.");
     } else if (id == "ending") {
         for (int r = 0; r < resource_count; ++r)
             save.set_resource(r, std::max(save.resource(r), save.goal()));
         at_least(supply::pods, 1);
         const auto titles = system_titles(save);
-        if (colonies(save) == 0) {
+        if (colony_places(save).empty()) {
             bool made = false;
             for (int i = 0; i < save.systems() && !made; ++i)
                 for (int k = 0; k < deposits_per_system && !made; ++k)
@@ -495,7 +543,7 @@ result<std::vector<std::string>> apply_preset(save_file& save, const names& n, c
                         made = true;
                     }
             if (!made)
-                said.push_back("no system of this cluster has a colony site free");
+                said.push_back("No system of this cluster has a colony site free.");
         }
         save.set_colony_flag(1);
         if (!save.hyperspeed())
@@ -503,9 +551,9 @@ result<std::vector<std::string>> apply_preset(save_file& save, const names& n, c
         for (int i = 0; i < save.systems(); ++i)
             for (int k = 0; k < deposits_per_system; ++k)
                 if (save.deposit(i, k) == (mined_bit | colony_site))
-                    said.push_back("colony at " + titles[static_cast<std::size_t>(i)]);
-        said.push_back(save.hyperspeed() ? "the ending is checked after the next mining: mine any deposit"
-                                         : "the ending comes on arriving at a colony: travel to one");
+                    said.push_back("Colony at " + titles[static_cast<std::size_t>(i)] + ".");
+        said.push_back(save.hyperspeed() ? "The ending is checked after the next mining: mine any deposit."
+                                         : "The ending comes on arriving at a colony: travel to one.");
     } else {
         return fail(errc::invalid, "no preset " + id);
     }
@@ -544,18 +592,25 @@ std::vector<std::string> problems(const save_file& save) {
     return out;
 }
 
-std::vector<std::string> differences(save_file& before, save_file& after, const names& n) {
+std::vector<change> changes(save_file& before, save_file& after, const names& n) {
     auto old = fields_of(before, n), now = fields_of(after, n);
     std::map<std::string, std::string> was;
     for (auto& f : old)
         was[f.key] = f.show(f.get());
-    std::vector<std::string> out;
+    std::vector<change> out;
     for (auto& f : now) {
         const auto value = f.show(f.get());
         const auto it = was.find(f.key);
         if (it != was.end() && it->second != value)
-            out.push_back(f.group + ", " + f.label + ": " + it->second + " -> " + value);
+            out.push_back({f.section, f.group, f.label, f.key, it->second, value});
     }
+    return out;
+}
+
+std::vector<std::string> differences(save_file& before, save_file& after, const names& n) {
+    std::vector<std::string> out;
+    for (const auto& c : changes(before, after, n))
+        out.push_back(c.group + ", " + c.label + ": " + c.before + " -> " + c.after);
     return out;
 }
 
@@ -579,10 +634,14 @@ std::vector<found_save> find_saves(const std::vector<fs::path>& more) {
             if (!save)
                 continue;
             const auto& s = **save;
-            found.push_back({entry.last_write_time(ec),
-                             {entry.path(), std::string(s.hyperspeed() ? "Hyperspeed " : "Lightspeed ") +
-                                                (s.original_format() ? ".SAV" : "port") + ", at " +
-                                                s.system_name(s.current_system())}});
+            const auto place = proper_case(s.system_name(s.current_system()));
+            found_save f;
+            f.path = entry.path();
+            f.about = std::string(s.hyperspeed() ? "Hyperspeed " : "Lightspeed ") +
+                      (s.original_format() ? ".SAV" : "port") + ", at " + place;
+            f.hyperspeed = s.hyperspeed(), f.original = s.original_format(), f.at = place;
+            f.written = entry.last_write_time(ec);
+            found.push_back({f.written, std::move(f)});
         }
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     std::vector<found_save> out;

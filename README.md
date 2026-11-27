@@ -15,12 +15,27 @@ The first run builds the tool (it needs the `starspeed` checkout beside this one
 `STARSPEED_DATA_HS`, or `--data DIR`, or those set in `../starspeed-oracle/tools/oracle.env`. Without them the names
 are generic.
 
-In the editor: `1`-`6` sections, arrows move and change, `Enter` types a number or picks from a list, `m` the most,
-`p` presets, `/` search, `u` undo, `w` write, `?` all keys.
+## The editor
 
-Sections: supplies (fuel, missile chassis, mining pods, data casings, resources), engine room (every slot by name),
-spares, systems (where the ship is, surveys, deposits, colonies), races (met, treaty, standing), expedition (what
-leads to the ending).
+Six sections, each laid out for what it holds, each with its own colour:
+
+| | Section | Shows |
+|---|---|---|
+| `1` | Supplies | Gauges for fuel, missile chassis, mining pods, data casings and the four resources |
+| `2` | Engine Room | A board of every slot in the five ship systems, and one system's slots as a table |
+| `3` | Spares | A grid: component by tier |
+| `4` | Systems | Every star system with its bodies as a strip; where the ship is, surveys, deposits, colonies |
+| `5` | Races | Met, treaty and standing, this cluster's races first |
+| `6` | Expedition | What leads to the ending, and what the game will do next |
+
+Arrows (or `h j k l`) only move. `+` and `-` change a value, `[` `]` by ten, `Space` flips or steps, `Enter` types a
+number or picks from a list, `m` the most or the best, `0` zero or empty, `r` back to what the file holds. In
+Systems, `a` puts the ship at a system and `c` sets the course. `/` finds (then `n`, `N`), `p` presets, `u` undo,
+`U` redo, `w` write (the changes are shown first), `?` every key and sign, `q` quit. A `•` marks what is not yet
+written. The window must be at least 80 x 24.
+
+Colours follow the terminal: 256, 8 or none (`NO_COLOR` is honoured). `--color=256|8|none`, `--theme=light` for a
+light background, `--ascii` if the signs do not line up.
 
 ## Command line
 
@@ -52,8 +67,12 @@ leads to the ending).
 
 ## Tests
 
-    cmake --build build -j6 --target saveed_tests
-    SAVEED_SAVES=DIR[:DIR...] STARSPEED_DATA_LS=... STARSPEED_DATA_HS=... build/saveed_tests
+    cmake --build build -j6 --target saveed_tests saveed_ui_tests
+    export SAVEED_SAVES=DIR[:DIR...] STARSPEED_DATA_LS=... STARSPEED_DATA_HS=...
+    build/saveed_tests
+    build/saveed_ui_tests
 
-The test copies each `.SAV` it finds, checks that nothing changes unasked, applies edits and presets, loads the
-result in the port, then edits the port's own save and loads that too.
+`saveed_tests` copies each `.SAV` it finds, checks that nothing changes unasked, applies edits and presets, loads the
+result in the port, then edits the port's own save and loads that too. `saveed_ui_tests` draws every screen without
+a terminal at three sizes and in plain ASCII, checks that every field can be reached and that arrows change nothing,
+writes and undoes on copies, and presses 30,000 random keys on each save.
