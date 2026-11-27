@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <array>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -308,4 +308,4 @@ private:
 
 std::unique_ptr<view> make_engine(const context& c) { return std::make_unique<engine_view>(c); }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

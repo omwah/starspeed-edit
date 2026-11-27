@@ -2,7 +2,7 @@
 // The list of saved games found, shown when no file was named.
 #include "view.h"
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 class picker {
 public:
@@ -23,4 +23,4 @@ private:
     bool done_ = false, finding_ = false, small_ = false;
 };
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

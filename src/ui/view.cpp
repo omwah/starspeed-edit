@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 bool context::changed(const field& f) const {
     const auto it = on_disk.find(f.key);
@@ -81,4 +81,4 @@ void gutter(surface& s, int y, int x, bool cursor, bool focused, bool changed, r
         s.sign(y, x + 1, glyph::changed, role::changed, true);
 }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

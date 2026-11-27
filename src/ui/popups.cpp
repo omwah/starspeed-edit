@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -300,4 +300,4 @@ std::unique_ptr<popup_box> make_presets(std::function<void(int)> chosen) {
     return std::make_unique<presets_popup>(std::move(chosen));
 }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

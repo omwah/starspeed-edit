@@ -1,4 +1,4 @@
-# saveed: the new full-screen interface
+# ss-edit: the new full-screen interface
 
 Status: built (`src/ui/`). This is the design it was built from; the README describes the program. Where the two
 differ, the code is right: the mockups' exact spacing was not checked screen by screen.
@@ -114,7 +114,7 @@ row H-1      key bar        the keys that work here
   pane with the keyboard, `»` in a pane without it), column two is `•` when the row's value differs from
   the file. Rows with several values (Races, Spares) put the `•` inside each cell instead.
 - **Field line.** For the field under the cursor: its command-line key (so the user learns
-  `saveed set FILE key=value` by reading), `Was …` if it differs from the file, then `0 to 99` or
+  `ss-edit set FILE key=value` by reading), `Was …` if it differs from the file, then `0 to 99` or
   `Takes A · B · C`, then the field's note. For a row that is not a field it is a one-line summary. Parts
   that do not fit are dropped from the right.
 - **Message line.** Empty most of the time. Plain for information, good colour after a write, warn colour
@@ -131,17 +131,17 @@ row H-1      key bar        the keys that work here
 
 Colour depth, first match wins:
 
-1. `--color=256|8|none` on the command line, else the variable `SAVEED_COLOR` with the same values.
+1. `--color=256|8|none` on the command line, else the variable `SS_EDIT_COLOR` with the same values.
 2. `NO_COLOR` set and not empty: none.
 3. `has_colors()` false: none. `COLORS >= 256`: 256. `COLORS >= 8`: 8. Otherwise none.
 
 Background, first match wins (it matters in 256-colour mode, and for one role in 8-colour mode):
 
-1. `--theme=dark|light`, else `SAVEED_THEME`.
+1. `--theme=dark|light`, else `SS_EDIT_THEME`.
 2. `COLORFGBG` if set: take the number after the last `;`. 0 to 6 and 8 mean dark; 7 and 9 to 15 mean light.
 3. Dark.
 
-Signs: Unicode when `nl_langinfo(CODESET)` is `UTF-8`, plain ASCII otherwise. `--ascii` or `SAVEED_ASCII=1`
+Signs: Unicode when `nl_langinfo(CODESET)` is `UTF-8`, plain ASCII otherwise. `--ascii` or `SS_EDIT_ASCII=1`
 forces ASCII.
 
 The terminal's own background is always kept (`use_default_colors()`, background `-1`) except for the
@@ -1192,7 +1192,7 @@ Find marks and jumps; it does not hide rows, so every layout stays as it is.
 │  ■■■■■■ ■║   Thruster Bay · Burner 1                  Fast Burner  →  Normal Burner   ║          │
 │          ║   Blaster Turret Bay · Linkage 3           Linkage  →  Damaged             ║ng        │
 │  Main Gun║                                                                            ║ng        │
-│  ■■ ■ ■ ■║ The old file is kept beside it as PLAY1.SAV.saveed-TIME.bak.               ║orking    │
+│  ■■ ■ ■ ■║ The old file is kept beside it as PLAY1.SAV.ss-edit-TIME.bak.              ║orking    │
 │          ║ Load it in the game before the game saves over it.                         ║          │
 │  Broken P║                                                                            ║          │
 │          ║                                                                            ║          │
@@ -1213,7 +1213,7 @@ Label` in `text`, old value `dim`, new value `changed`. The list scrolls if long
 `Esc` holds back. (Today any line chosen writes; a plain confirm is clearer.) With nothing changed, `w`
 only says `Nothing has changed.`
 
-After a write the message line reads, in `good`: `Written. The old file is PLAY1.SAV.saveed-20261127-
+After a write the message line reads, in `good`: `Written. The old file is PLAY1.SAV.ss-edit-20261127-
 101502.bak. Load it in the game before the game saves over it.` The header returns to `No Changes` and
 every `•` goes.
 
@@ -1317,7 +1317,7 @@ changes `q` leaves at once.
 │  B║                                            ■■□  Tier 2 of 3      ● Yes   ○ No            ║   │
 │   ║ Command line: every line has a key,        R W O M  Deposit    r w o m  Mined            ║   │
 │  ■║ shown at the bottom left. Try              ◊ Colony Site  ♦ Colony  ▲ Ship  → Course     ║   │
-│  ▒║   saveed set FILE fuel=500                                                               ║   │
+│  ▒║   ss-edit set FILE fuel=500                                                              ║   │
 │  ×║                                                                                          ║   │
 │   ║                                                                                          ║   │
 │   ║ Any Key Closes                                                                           ║   │
@@ -1334,7 +1334,7 @@ the colours. At 80 × 24 the popup is the whole screen and scrolls with `↑ ↓
 ### 7.14 Choosing a saved game (no file named)
 
 ```text
- saveed │ Choose a Saved Game                                                 4 Found, Newest First 
+ ss-edit │ Choose a Saved Game                                                4 Found, Newest First 
                                                                                                     
 ┌─[ Saved Games ]──────────────────────────────────────────────────────────────────────────────────┐
 │  File            Game        Format         Ship Is At               Last Written Folder         │
@@ -1362,7 +1362,7 @@ the colours. At 80 × 24 the popup is the whole screen and scrolls with `↑ ↓
 │                                                                                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
  ~/saves/hyperspeed/PLAY1.SAV                                                                       
- Names come from the game folders found. Give another folder of saves with --saves DIR.             
+ Names come from the game folders found. Choose the folder of saved games with --saves DIR.         
  ↑↓ Move   Enter Open   / Find   q Quit                                                             
 ```
 
@@ -1564,7 +1564,7 @@ The editor does not try to lay itself out. It clears the screen and shows this, 
                                                               
                                                               
                                                               
-              The window is too small for saveed.             
+              The window is too small for ss-edit.             
                                                               
               Needs 80 × 24.  Now 62 × 14.                    
                                                               
@@ -1681,14 +1681,14 @@ src/ui/popups.h, .cpp       pick (with filter), number, confirm, changes, help
 src/ui/picker.cpp           the saved-game list
 src/ui/editor.h, .cpp       state, frame, dispatch, undo, find
 src/tui.cpp                 run_tui: opens the terminal, runs the picker and the editor
-tests/saveed_test.cpp       as now, plus the name and key checks of 10.6
+tests/ss_edit_test.cpp       as now, plus the name and key checks of 10.6
 tests/ui_test.cpp           new: layouts drawn to a surface at several sizes (10.6)
 ```
 
-`text.cpp` and the model go in `saveed_core`. `src/ui/surface.cpp`, `theme.cpp`, the views, `popups.cpp`
-and `editor.cpp` go in a new static library `saveed_ui` that does not include `<curses.h>`; only
-`terminal.cpp` and `tui.cpp` do, and they are compiled into the `saveed` program. `ui_test` links
-`saveed_ui` without ncurses. About 1,800 lines in place of today's 480.
+`text.cpp` and the model go in `ss_edit_core`. `src/ui/surface.cpp`, `theme.cpp`, the views, `popups.cpp`
+and `editor.cpp` go in a new static library `ss_edit_ui` that does not include `<curses.h>`; only
+`terminal.cpp` and `tui.cpp` do, and they are compiled into the `ss-edit` program. `ui_test` links
+`ss_edit_ui` without ncurses. About 1,800 lines in place of today's 480.
 
 ### 10.2 Changes to `model.h`
 
@@ -1770,7 +1770,7 @@ struct preset {
 
 struct found_save {
     std::filesystem::path path;
-    std::string about;                                  // as now, for `saveed list`
+    std::string about;                                  // as now, for `ss-edit list`
     bool hyperspeed = false, original = false;          // new
     std::string at;                                     // new: the system's name, proper case
     std::filesystem::file_time_type written;            // new
@@ -1902,7 +1902,7 @@ Each step leaves the program working.
 
 ### 10.6 Tests
 
-In `tests/saveed_test.cpp` (they need no saved game except where marked):
+In `tests/ss_edit_test.cpp` (they need no saved game except where marked):
 
 - `proper_case`: the table of 6.3 and the examples of 6.2, both ways (`proper_case(proper_case(x)) ==
   proper_case(x)`).
@@ -1910,7 +1910,7 @@ In `tests/saveed_test.cpp` (they need no saved game except where marked):
   they are found: `slug(proper_case(x)) == slug(x)`.
 - For every field of every test save: section, group, label, tag and every choice name are unchanged by
   `proper_case`; none has two capitals in a row except words with a digit or a roman numeral.
-- **The keys have not moved** (needs a save): before step 1, record `saveed show FILE` for one save of each
+- **The keys have not moved** (needs a save): before step 1, record `ss-edit show FILE` for one save of each
   game and format and keep column three, the keys, as a list in the test. After every step the list of
   `key` from `fields_of` must be the same, in the same order.
 - Values still parse: for each field with choices, `read(lower(name))`, `read(upper(name))` and
@@ -1937,24 +1937,24 @@ screenshots is a starting point, but see 11.2: it must learn several codes).
 
 Rules that hold throughout: work on **copies** of saved games in a scratch folder, never the user's own;
 use a private tmux socket and close only your own session (`kill-session`, never `kill-server`); the
-machine is busy, so build only the `saveed` and test targets.
+machine is busy, so build only the `ss-edit` and test targets.
 
 ### 11.1 Capturing
 
 ```sh
-tmux -L saveed-ui -f /dev/null new-session -d -s shot -x 100 -y 30 \
-     "env TERM=tmux-256color ./saveed COPY.SAV"
-tmux -L saveed-ui send-keys -t shot 2          # a section
-tmux -L saveed-ui send-keys -t shot Down Down + # and so on
-tmux -L saveed-ui capture-pane -t shot -e -N -p > engine.ansi
-tmux -L saveed-ui resize-window -t shot -x 80 -y 24
-tmux -L saveed-ui kill-session -t shot
+tmux -L ss-edit-ui -f /dev/null new-session -d -s shot -x 100 -y 30 \
+     "env TERM=tmux-256color ./ss-edit COPY.SAV"
+tmux -L ss-edit-ui send-keys -t shot 2          # a section
+tmux -L ss-edit-ui send-keys -t shot Down Down + # and so on
+tmux -L ss-edit-ui capture-pane -t shot -e -N -p > engine.ansi
+tmux -L ss-edit-ui resize-window -t shot -x 80 -y 24
+tmux -L ss-edit-ui kill-session -t shot
 ```
 
 - `-e` keeps colours and attributes; `-N` keeps trailing spaces, so bars reach the right edge.
 - Give tmux a moment after each key (`sleep 0.2`) before capturing.
 - For the modes, start the program with the overrides of 4.1 instead of fighting `TERM`:
-  `SAVEED_COLOR=8`, `SAVEED_COLOR=none`, `SAVEED_THEME=light`, `SAVEED_ASCII=1`. Once each, also check the
+  `SS_EDIT_COLOR=8`, `SS_EDIT_COLOR=none`, `SS_EDIT_THEME=light`, `SS_EDIT_ASCII=1`. Once each, also check the
   real detection: `TERM=xterm` (8 colours), `TERM=vt100` (none), `NO_COLOR=1`, `LANG=C` (ASCII).
 
 ### 11.2 What the renderer must handle
@@ -1971,7 +1971,7 @@ and `ESC[49m` to reset each, `ESC[7m`, `ESC[1m`, `ESC[0m`. The present script kn
 | `2`, `22` | Dim, and off | Draw dim as the colour mixed half-way to the background |
 | `4`, `24` | Underline, and off | Used in no-colour mode |
 | `7`, `27` | Reverse | Swap after resolving defaults, so reverse of default-on-default works |
-| `38;2;R;G;B`, `48;2;R;G;B` | True colour | Not used by saveed, but cheap to accept |
+| `38;2;R;G;B`, `48;2;R;G;B` | True colour | Not used by ss-edit, but cheap to accept |
 
 - The 256 palette: 0–15 the script's own sixteen; 16–231 the cube, `n - 16` in base 6 with levels
   0, 95, 135, 175, 215, 255; 232–255 greys of `8 + 10 × (n − 232)`.

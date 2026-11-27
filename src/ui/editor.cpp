@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -18,7 +18,7 @@ void too_small(surface& s, const std::string& held) {
     const auto line = [&](int y, const std::string& text, role r) {
         s.put(y, std::max(0, (s.width() - columns(text)) / 2), text, r);
     };
-    line(mid - 3, "The window is too small for saveed.", role::warn);
+    line(mid - 3, "The window is too small for ss-edit.", role::warn);
     line(mid - 1, "Needs 80 x 24.  Now " + std::to_string(s.width()) + " x " + std::to_string(s.height()) + ".",
          role::text);
     if (!held.empty()) {
@@ -257,7 +257,7 @@ bool editor::value_key(int k, field& f) {
     return true;
 }
 
-std::vector<text_line> editor::change_lines(const std::vector<saveed::change>& list) const {
+std::vector<text_line> editor::change_lines(const std::vector<ss_edit::change>& list) const {
     int label = 0, before = 0;
     const auto dot = " " + std::string(look_.sign(glyph::dot)) + " ";
     for (const auto& c : list) {
@@ -323,12 +323,12 @@ void editor::run_preset(int index, int race) {
         return;
     }
     const bool altered = save_->bytes() != before;
-    std::vector<saveed::change> list;
+    std::vector<ss_edit::change> list;
     if (altered) {
         remember(before);
         if (auto old = save_file::parse(before))
             list = changes(**old, *save_, names_);
-        std::erase_if(list, [this](const saveed::change& c) {
+        std::erase_if(list, [this](const ss_edit::change& c) {
             const auto* f = context_->by_key(c.key);
             return f && f->kind == field_kind::status;
         });
@@ -373,7 +373,7 @@ void editor::write() {
         return;
     }
     auto list = changes(**before, *save_, names_);
-    std::erase_if(list, [this](const saveed::change& c) {
+    std::erase_if(list, [this](const ss_edit::change& c) {
         const auto* f = context_->by_key(c.key);
         return f && f->kind == field_kind::status;
     });
@@ -389,7 +389,7 @@ void editor::write() {
     for (auto& l : change_lines(list))
         lines.push_back(std::move(l));
     lines.push_back({});
-    lines.push_back({{"The old file is kept beside it as " + name + ".saveed-TIME.bak."}});
+    lines.push_back({{"The old file is kept beside it as " + name + ".ss-edit-TIME.bak."}});
     lines.push_back({{"Load it in the game before the game saves over it.", role::dim}});
     const hints foot = lines.size() > static_cast<std::size_t>(16)
                            ? hints{{"w", "Write"}, {"Esc", "Hold Back"}, {"Up/Down", "Scroll"}}
@@ -531,7 +531,7 @@ void editor::help() {
                      {" Course", role::text}});
     lines.push_back({});
     lines.push_back({{"Command line: every line has a key, shown at the bottom left. Try"}});
-    lines.push_back({{"saveed set FILE fuel=500", role::acc_plain, true, 2}});
+    lines.push_back({{"ss-edit set FILE fuel=500", role::acc_plain, true, 2}});
     lines.push_back({{"If the columns do not line up, start with --ascii.", role::dim}});
     open(make_message("Keys and Signs", role::popup, std::move(lines),
                       key_line({{"Up/Down", "Scroll"}, {"Esc", "Close"}}),
@@ -910,4 +910,4 @@ void editor::draw(surface& s) {
         p->draw(s);
 }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

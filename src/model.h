@@ -7,7 +7,7 @@
 #include <map>
 #include <optional>
 
-namespace saveed {
+namespace ss_edit {
 
 /// The names of things, read from the player's own game files where they can be found.
 struct names {
@@ -117,7 +117,8 @@ struct found_save {
     std::string at; ///< the system the ship is at
     std::filesystem::file_time_type written{};
 };
-/// The saved games in the usual places (and `more`), newest first.
-std::vector<found_save> find_saves(const std::vector<std::filesystem::path>& more);
+/// The saved games in `save_dirs` (the port's folder if there are none), `more` and the current folder, newest first.
+std::vector<found_save> find_saves(const std::vector<std::filesystem::path>& save_dirs,
+                                   const std::vector<std::filesystem::path>& more);
 
-} // namespace saveed
+} // namespace ss_edit

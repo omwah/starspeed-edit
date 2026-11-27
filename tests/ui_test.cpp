@@ -1,5 +1,5 @@
 // The screens, drawn without a terminal: at several sizes and in plain ASCII; every field reachable; the keys that
-// change, take back and write; and a long run of random keys. SAVEED_SAVES names the folders of saved games (they
+// change, take back and write; and a long run of random keys. SS_EDIT_SAVES names the folders of saved games (they
 // are copied first).
 #include "editor.h"
 #include "picker.h"
@@ -10,9 +10,9 @@
 #include <random>
 #include <set>
 
-using namespace saveed;
+using namespace ss_edit;
 namespace fs = std::filesystem;
-namespace key = saveed::ui::key;
+namespace key = ss_edit::ui::key;
 
 namespace {
 
@@ -213,12 +213,12 @@ void random_keys(const fs::path& original, const fs::path& dir) {
 } // namespace
 
 int main() {
-    const char* folders = std::getenv("SAVEED_SAVES");
+    const char* folders = std::getenv("SS_EDIT_SAVES");
     if (!folders) {
-        std::puts("SAVEED_SAVES is not set");
+        std::puts("SS_EDIT_SAVES is not set");
         return 2;
     }
-    const auto dir = fs::temp_directory_path() / "saveed_ui_tests";
+    const auto dir = fs::temp_directory_path() / "ss_edit_ui_tests";
     int tried = 0;
     const std::string all = folders;
     std::vector<found_save> found;

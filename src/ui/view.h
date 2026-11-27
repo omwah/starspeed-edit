@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 /// Keys, as the screens see them: printable characters are themselves.
 namespace key {
@@ -23,7 +23,7 @@ using hints = std::vector<std::pair<std::string, std::string>>;
 /// What a view may read and ask for.
 struct context {
     save_file& save;
-    const saveed::names& names;
+    const ss_edit::names& names;
     std::vector<field>& fields;
     const std::map<std::string, int>& on_disk; ///< key -> value in the file
     const theme& look;
@@ -73,4 +73,4 @@ role resource_role(int resource);
 /// The pointer and the changed mark at the left of a row.
 void gutter(surface& s, int y, int x, bool cursor, bool focused, bool changed, role accent);
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

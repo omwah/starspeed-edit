@@ -18,6 +18,6 @@ done
 if [[ ! -f "$here/build/CMakeCache.txt" ]]; then
     cmake -S "$here" -B "$here/build" -DSTARSPEED_DIR="$starspeed" "${deps[@]}" >&2
 fi
-cmake --build "$here/build" -j6 --target saveed >"$here/build/last-build.log" 2>&1 ||
+cmake --build "$here/build" -j6 --target ss-edit >"$here/build/last-build.log" 2>&1 ||
     { cat "$here/build/last-build.log" >&2; exit 1; }
-exec "$here/build/saveed" "$@"
+exec "$here/build/ss-edit" "$@"

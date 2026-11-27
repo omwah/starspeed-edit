@@ -1,4 +1,4 @@
-# saveed: a saved-game editor for Lightspeed, Hyperspeed and the starspeed port
+# ss-edit: a saved-game editor for Lightspeed, Hyperspeed and the starspeed port
 
 Status: the research and design the tool was built from. The tool is smaller than this in places (no raw hex view,
 no trade price editing, no redo). Where they differ, the source is right. The mining pod bug (S4) is fixed in starspeed.
@@ -15,17 +15,16 @@ Abbreviations:
 Contents
 
 1. Goal and scope
-2. How it was done by hand before (2026-10-30)
-3. The formats
-4. Catalogue of editable aspects
-5. Names, so the user never types an id
-6. Technology: a C++ tool built on the starspeed library
-7. TUI screens, keys and presets
-8. Command-line mode
-9. Safety
-10. Test plan
-11. Small starspeed changes that would help (not made)
-12. Open questions and unverified items
+2. The formats
+3. Catalogue of editable aspects
+4. Names, so the user never types an id
+5. Technology: a C++ tool built on the starspeed library
+6. TUI screens, keys and presets
+7. Command-line mode
+8. Safety
+9. Test plan
+10. Small starspeed changes that would help (not made)
+11. Open questions and unverified items
 
 ---
 
@@ -47,58 +46,15 @@ The tool does not:
 - edit the translated game's memory while it runs;
 - invent meanings for bytes nobody has decoded. Those are shown as raw bytes, read-only by default.
 
-Where the tool lives: a new, separate repository (suggested name `starspeed-saveed`, next to the others in
+Where the tool lives: a new, separate repository (suggested name `starspeed-edit`, next to the others in
 `~/Devel`). It builds against the `starspeed` checkout, the way `starspeed-oracle` does
 (`starspeed-oracle/CMakeLists.txt:11-21`).
 
 ---
 
-## 2. How it was done by hand before (2026-10-30)
+## 2. The formats
 
-Source: `starspeed-re/docs/hyperspeed/PLAY_FINDINGS.md:494-520`. The actual commands are in the session
-record `~/.claude/projects/-home-mcduffie-Devel-starspeed-re/cc13ff2a-30b8-4071-b147-514544d790ac.jsonl`,
-at JSONL lines 2558-2938.
-
-The user played HS, saving to `PLAY1.SAV`. Between sessions, the
-assistant patched the file with inline Python using `struct.pack_into` at fixed offsets (19 systems, file
-size 5217). Each patch was preceded by `cp -p PLAY1.SAV PLAY1.SAV.bakN`; those are the `.bak` to `.bak6`
-files still there.
-
-What was edited:
-
-- **fuel**: file offset 1855, set to 500.
-- **mining pods**: offset 1857. The session called them "mining colonies", after the variable name
-  `hs_mining_colonies`; the game shows "MINING PODS". Set to 3, then 10.
-- **missile chassis**: offset 1867, set to 10.
-- **components**: the five slot groups at 4855-5019, plus the per-type installed counts at 3264.
-  - A destroyed part was repaired by setting installed=1, working=1 and hit=0.
-  - Later, every slot was set to its type's top tier. The fitted and working bytes became the tier, and the
-    HS 2-byte slot record at 5036+2k had its second byte set to tier-1.
-- **spares**: 3275 + 2*(row*11 + column) set to at least 10, and the "selector" bytes at 3253 set to the top
-  row.
-- **metal**: 3251, from 3 to 5.
-
-The helper `hssave.py` (JSONL line 2739) built the slot→type map from a RAM dump
-(`starspeed-re/re/hyperspeed/states/cockpit.ram`). It used each slot record's word at +10 (the DS address of
-the slot's fitted byte) and byte +14 (the type).
-
-Lessons the design keeps:
-1. A slot has four linked pieces: fitted, working, hit, and the 2-byte (HS) or 16-byte (LS) slot record.
-   The per-type count must also stay equal to the number of fitted slots of that type.
-   - The bak3 edit broke this: it repaired two slots without raising the count. The count for column 5 read
-     4 while 6 were fitted (verified on `PLAY1.SAV.bak3`).
-   - The tool recomputes these together (§4.2).
-2. The user kept playing between edits, so each edit had to be made on the newest file. The tool re-reads the
-   file before writing and refuses if it changed since it was loaded (§9).
-3. The session wrongly indexed the trade price rows by race number. The port indexes them by race−2
-   (`games/lightspeed/manifest.toml`, "trade.price": "one 46-byte price row per trading race (race number −
-   2)"; `campaign_save.cpp:223-227`). The tool follows the port.
-
----
-
-## 3. The formats
-
-### 3.1 Original `.SAV` (versions 1 and 3)
+### 2.1 Original `.SAV` (versions 1 and 3)
 
 The authoritative writer and reader is `ov04_084a`:
 - LS: `ov04.cpp:398-478`
@@ -128,7 +84,7 @@ Real files have N = 19. They are 4775 bytes for v1 and 5217 for v3. Verified on
 **Block table.** "rel" is the offset from 4+97N; "@N=19" is the absolute file offset when N is 19. DS
 addresses come from the `callFar` lists cited above. The names in the "port enum" column are
 `original_save::field` (`sav.h:29-66`). Several of those names are wrong; the meaning column gives the real
-one, with its evidence in §4.
+one, with its evidence in §3.
 
 | # | port enum | v1 shape | v3 shape | v1 rel / @19 | v3 rel / @19 | LS DS | HS DS | meaning |
 |---|---|---|---|---|---|---|---|---|
@@ -157,7 +113,7 @@ one, with its evidence in §4.
 | 24-29 | byte_a..f | 1 each | same | 1826 / 3673 | 3002 / 4849 | 9ED7-9EDB, 9EDE | B045, BA0C, BC33, C33C, C33F, C342 | conversation stage bytes etc. (`campaign_save.cpp:142-150`); do not edit |
 | 30-34 | ship_group_0..4 | 30, 36, 39, 39, 21 | same | 1832 / 3679 | 3008 / 4855 | 538C, 53AA, 53CE, 53F6, 541E | 57E8, 5806, 582A, 5852, 587A | engine-room slots: fitted[n], working[n], hit[n] |
 | 35 | eight_words | 2x8 | 2x8 | 1997 / 3844 | 3173 / 5020 | E3CD | C35B | the 8 "flash" (ram-broken) places |
-| 36-40 | hold_a..e (misnamed) | 16x{12,13,13,7,10} | 2x{12,13,13,7,10} | 2013 / 3860 | 3189 / 5036 | 5434, 54F4, 55C4, 5694, 5704 | 589E/595E/5A2E/5AFE/5B6E + 16i | slot records of groups 1, 2, 3, 4, 0 (see §4.2) |
+| 36-40 | hold_a..e (misnamed) | 16x{12,13,13,7,10} | 2x{12,13,13,7,10} | 2013 / 3860 | 3189 / 5036 | 5434, 54F4, 55C4, 5694, 5704 | 589E/595E/5A2E/5AFE/5B6E + 16i | slot records of groups 1, 2, 3, 4, 0 (see §3.2) |
 | 41 | last_system_state (misnamed) | 2 | 2 | 2893 / 4740 | 3299 / 5146 | A172 | B043 | cluster index |
 | 42 | long_a | 4 | 4 | 2895 / 4742 | 3301 / 5148 | E3C9 | F09E | Jot last-contact mark (`campaign_save.cpp:136-140`) |
 | 43-48 | long_b..word_g | 4,4,2,4,2,4,2 | same | 2899.. | 3305.. | 5102.. | 552A.. | unknown / last race spoken of (word_c) |
@@ -202,7 +158,7 @@ The trailer bytes:
 
 **System state** (36 bytes): undecoded. Show it raw and read-only.
 
-### 3.2 Port JSON save
+### 2.2 Port JSON save
 
 - **Writer**: `campaign::save_to` (`games/common/campaign/campaign_save.cpp:60-90`) on top of
   `save::write_save` (`engine/save/save.cpp:120-160`).
@@ -249,17 +205,17 @@ Notes:
 - The player is the entity with `player_tag`. Its `variables` hold the named world variables:
   - `score.total` (time), `status.congratulated` and `chart.selected` (`games/common/campaign/world_vars.h:12,15`);
   - `treaty.<race>`;
-  - `race.<race>.<field>` (§4.6);
+  - `race.<race>.<field>` (§3.6);
   - `sav.<block>.<byte>` for .SAV blocks the port does not use (`campaign_save.cpp:152-167`).
 - Variable names come from `games/common/world/world_fields.json` via `variable_name` / `variable_address`
   (`world_fields.cpp`; declared in `world_fields.h:12-21`).
 
 ---
 
-## 4. Catalogue of editable aspects
+## 3. Catalogue of editable aspects
 
 Conventions:
-- "v1@" and "v3@" are block numbers from the §3.1 table. The tool always computes byte offsets as
+- "v1@" and "v3@" are block numbers from the §2.1 table. The tool always computes byte offsets as
   4 + 97N + rel.
 - "JSON" gives the path in the port document. "player.vars" means the `variables` of the `player_tag`
   entity.
@@ -267,23 +223,23 @@ Conventions:
 Confidence:
 - **V-code**: read in the original or port code (cited).
 - **V-file**: confirmed on the real saves.
-- **Played**: changed in the 2026-10-30 hand edits and then played without trouble.
+- **Played**: changed by hand and then played without trouble.
 - **Inferred**: not verified; say so in the UI.
 
-### 4.1 Supplies
+### 3.1 Supplies
 
 | aspect (in-game name) | .SAV | JSON | type, range | update together | confidence |
 |---|---|---|---|---|---|
 | Fuel ("Fuel Onboard", manual "up to 500 units") | block 5, u16 | `ship_cargo.fuel` | 0..500 | — | V-code (refill to 500: LS `seg_1000.cpp:343`, HS `ov16.cpp:667`), Played |
 | Missile chassis (manual §2.1.2, "max 10") | block 10, u16 | `ship_cargo.missiles` | 0..10 | — | V-code (`seg_1000.cpp:345`), Played |
 | Mining pods (status page " MINING POD(S)"; manual "planetary mining complexes") | block 6, u16 | `mining_hold.pods` | 0..3 as the game sets it (home refill 3: `seg_1000.cpp:344`); the mining check only needs ≥1 (`ov11.cpp:1110`, HS `ov13.cpp:1190`) | — | V-code; 10 Played in HS. Allow 0..99 and warn above 3. |
-| Data casings (item 17; the home base's trade disks) | spares cell 10 (row 0, column 10), u16 | `ship.spares[10]` **and** `ship_cargo.components[17]` | 0..9999 | the two JSON copies must be equal (§4.3) | V-code: item_slot table puts item 17 at (0,10) (verified via game data); home visit adds pending/50 capped 15 at DS:5E78 = cell 10 (`seg_1000.cpp:351-356`). The port calls this cell "armour reserve" (`ship_systems.h:54`). |
+| Data casings (item 17; the home base's trade disks) | spares cell 10 (row 0, column 10), u16 | `ship.spares[10]` **and** `ship_cargo.components[17]` | 0..9999 | the two JSON copies must be equal (§3.3) | V-code: item_slot table puts item 17 at (0,10) (verified via game data); home visit adds pending/50 capped 15 at DS:5E78 = cell 10 (`seg_1000.cpp:351-356`). The port calls this cell "armour reserve" (`ship_systems.h:54`). |
 
 Leave alone: elapsed time and time-since-home (blocks 7 and 8). The status page shows months = value/12 as
 tenths (`status_screen.cpp:177-179`). Offer them read-only with an "advanced" unlock. The port merges them on
 import (`campaign_save.cpp:353-354`).
 
-### 4.2 Engine room: components, tiers, working/damaged
+### 3.2 Engine room: components, tiers, working/damaged
 
 Structure:
 - The ship has five slot groups. Each group stores three byte arrays of n slots in a row: `fitted[n]`,
@@ -313,7 +269,7 @@ The system names come from the manual (§2.4 headings, `starspeed-re/analysis/ma
 matched by component types against the manual's §2.5 list (`:586-600`). This match is **Inferred**; the
 column map itself is V-file.
 
-**Tiers per column** (from the item list, §5):
+**Tiers per column** (from the item list, §4):
 
 | column | tiers |
 |---|---|
@@ -379,7 +335,7 @@ Confidence:
   same deltas as LS's 538C / 53AA / 53CE / 53F6 / 541E). Whether HS's clean-up rules are byte-for-byte LS's
   is **Inferred**. There is an HS engine-room oracle test: `starspeed-oracle/tests/hyperspeed_engine_room_oracle_test.cpp`.
 
-### 4.3 Spares in hold (components for repair and trade)
+### 3.3 Spares in hold (components for repair and trade)
 
 - **.SAV**: block 21, u16[33], cell = row*11 + column, where row = tier−1.
 - **JSON**:
@@ -412,7 +368,7 @@ Confidence:
 - Range: 0..999, with a warning above 99. The game treats these as i16.
 - Confidence: V-code, V-file, Played.
 
-### 4.4 Resources (raw materials) and the colony
+### 3.4 Resources (raw materials) and the colony
 
 | aspect | .SAV | JSON | range | notes | confidence |
 |---|---|---|---|---|---|
@@ -420,7 +376,7 @@ Confidence:
 | Colony founded (HS flag) | block 14, u16 | not stored; the port counts deposits == 0x14 (`campaign_chart.cpp:43-46`) | 0/1 | HS ending check needs it ≠ 0 (`ov13.cpp:1056-1061`) | V-code |
 | `mining_hold.stock[5]` | — | JSON only | — | Port-only tally of mined ore. Keep it as is; it is not the hold (the hold is `ship_cargo.resources`). | V-code |
 
-### 4.5 Location, cluster, star systems, surveys and deposits
+### 3.5 Location, cluster, star systems, surveys and deposits
 
 | aspect | .SAV | JSON | range | update together | confidence |
 |---|---|---|---|---|---|
@@ -430,10 +386,10 @@ Confidence:
 | System surveyed | `trailer[2]` | `star_system_info.trailer[2]` | 0/1 | — | V-code |
 | System taken ("FORMER") | `trailer[3]` | same | 0/1 | **Read-only by default.** The name, race standing and ending logic go with it (`campaign.h:126-128` `take_system`). | V-code |
 | Deposit slot k of system i | deposits[i][k] (row = header byte 12) | `system_deposits[k]` | 0xFF, 0..4, 0x10..0x14 | Mark mined / unmined; "found colony" = set a type-4 slot to 0x14. | V-code |
-| System name | name field | `star_system_info.name` | ≤29 chars | **Read-only** (see §9 on byte-exact names) | — |
+| System name | name field | `star_system_info.name` | ≤29 chars | **Read-only** (see §8 on byte-exact names) | — |
 | System race | byte 10 | `race` | — | **Read-only** | — |
 
-### 4.6 Races: treaty, met, standing and gates
+### 3.6 Races: treaty, met, standing and gates
 
 Race record: 29 bytes per race, races 2..18 (LS) or 2..30 (HS). Record r is race r+2.
 
@@ -463,11 +419,11 @@ The decoder is `campaign_save.cpp:361-376`.
   - Editable in `.SAV` only. The port JSON has no prices: `prices_` is a campaign member that `save_to` does
     not write, and loading resets it from the program (`campaign.h` `prices_`, `campaign_chart.cpp:116-121`).
 - **Trade availability** is decided per race by its conversation graph, not by one flag. The tool can
-  evaluate a race's start rules with the library's dialog module (§6.4) to find standings that reach a
+  evaluate a race's start rules with the library's dialog module (§5.4) to find standings that reach a
   state offering "trade". When a rule reads a derived input (e.g. `race.2.standing.band6m1`, made by the
   campaign's private `fill_world_inputs`), the tool says "cannot tell" instead of guessing.
 
-### 4.7 Ending conditions (as the code reads them)
+### 3.7 Ending conditions (as the code reads them)
 
 **LS**: the ending starts when the ship arrives at a system holding a deposit 0x14 while
 `status.congratulated` is set (`campaign_events.cpp:481-486`, used at `campaign_chart.cpp:744`). The
@@ -486,7 +442,7 @@ If both hold, it calls `ov11_1ae4`. The user reports reaching the end of HS afte
 (PLAY_FINDINGS.md:496-520). The user also said "you pretty much have to destroy the Fel to win" (session
 summary, JSONL line 3813). That is **unverified**: it is not seen in code.
 
-### 4.8 Fields left out on purpose
+### 3.8 Fields left out on purpose
 
 These are shown only in the raw hex view, read-only unless "unlock raw" is used:
 - blocks 9, 11-13, 17, 24-29, 42-51, 53-62;
@@ -506,7 +462,7 @@ page's PERFORMANCE RATING is computed, not stored (`campaign_chart.cpp:446-447`)
 
 ---
 
-## 5. Names, so the user never types an id
+## 4. Names, so the user never types an id
 
 Primary source: the user's own game data, read at run time with the starspeed library. The flow is the same
 as `campaign::load` (`campaign.cpp:10-40`):
@@ -522,7 +478,7 @@ String arrays come back as `strings.find("<id>.<i>")` (`manifest.cpp:229`). Tabl
 | names | id (manifest) | LS DS | HS DS | values read from the data |
 |---|---|---|---|---|
 | 23 items (17 components, DATA CASINGS, FUEL, 4 resources) | `item.name` | 6C5E | 7280 | TURBINE, NORMAL BURNER, MANEUVERABLE BURNER, FAST BURNER, ACCELERATOR, NORMAL BLASTER, HIGH ENERGY BLASTER, NORMAL SECONDARY, NEUTRON SECONDARY, RADIATOR, LINKAGE, CONVERTER, CODY TARGETER, HICKOCK TARGETER, OAKLEY TARGETER, VESPUCCI NAVIGATOR, MAGELLAN NAVIGATOR, DATA CASINGS, FUEL, RADIOACTIVE, WATER, ORGANIC, METAL (same in both games) |
-| item → (tier row, column) | `trade.item_slot` | 692C | 6D26 | §4.3 |
+| item → (tier row, column) | `trade.item_slot` | 692C | 6D26 | §3.3 |
 | races (race−2) | `race.name` | 02EA (17) | 0336 (29) | BROODMASTER, CICISBEO, DIDINIUM, FEL, LUTIN, STENTOR, ACARI, ATHDALDE, AUTOMATA, BALATHIDE, DACIANS, DIGNEE, HALICOT, JOT, MONAD, VENGE, VORTICELLA; HS adds BLEPHARISMA, HUMANS, VITAGEN, THOTH, TRAJAN, VORC, ZOR, COLLECTORS, MOONCHI, RILL, ZEVEULT, ARCHZEVEULT. Race 0 = "NONE", 1 = "HUMAN" (`screens.cpp:52-60`). |
 | status labels (TIME, MONTHS, MINING POD, RADIOACTVS ...) | `status.words` | 6403 | 686D | " MINING POD"+"S", "TIME", " MONTHS" |
 | engine-room spare listing words | `engine.ui.words` | 5ED6 | 6332 | lower-case tier names |
@@ -534,22 +490,22 @@ in `starspeed-oracle/tools/oracle.env` (`STARSPEED_DATA_LS` = `starspeed-re/game
 
 Each column's name is the tier-1 item name without "NORMAL", "CODY" or "VESPUCCI" (TURBINE, BURNER,
 ACCELERATOR, BLASTER, SECONDARY, RADIATOR, LINKAGE, CONVERTER, TARGETER, NAVIGATOR, DATA CASINGS). These
-generic words are the manual's own (`Lightspeed_Manual.md:590-599`). System names follow §4.2.
+generic words are the manual's own (`Lightspeed_Manual.md:590-599`). System names follow §3.2.
 
 **Fallback without game data:** generic labels from the manual (TURBINE, BURNER tier 2, ...; races as
-"race 7"). Whether the tool repo may embed the game's own strings is an open question (§12): the starspeed
+"race 7"). Whether the tool repo may embed the game's own strings is an open question (§11): the starspeed
 manifests deliberately hold only locations (`games/lightspeed/manifest.toml:1-3`). Finding the data:
 - `--data DIR`, else `$STARSPEED_DATA_LS` / `_HS` (the version word, or the JSON `game` field, picks which),
-  else a `~/.config/saveed.toml` setting.
+  else a `~/.config/ss-edit.toml` setting.
 
 ---
 
-## 6. Technology: a C++ tool built on the starspeed library
+## 5. Technology: a C++ tool built on the starspeed library
 
 The user asked to "use starspeed as a library". The recommendation is a C++23 tool that links starspeed's
 CMake targets, with **ncursesw** for the TUI. Python and textual are dropped.
 
-### 6.1 How a separate repo consumes starspeed
+### 5.1 How a separate repo consumes starspeed
 
 - starspeed has **no install or export rules**: `grep install(` finds nothing outside `third_party`. So
   `find_package(starspeed)` is impossible.
@@ -560,20 +516,20 @@ CMake targets, with **ncursesw** for the TUI. Python and textual are dropped.
 
 ```cmake
 cmake_minimum_required(VERSION 3.25)
-project(starspeed-saveed CXX)
+project(starspeed-edit CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(STARSPEED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../starspeed" CACHE PATH "starspeed checkout")
 set(STARSPEED_BUILD_TESTS OFF CACHE BOOL "" FORCE)      # no GoogleTest fetch (CMakeLists.txt:8, deps.cmake:22-31)
 add_subdirectory(${STARSPEED_DIR} starspeed EXCLUDE_FROM_ALL)   # app/ and tools/ are then built only if linked
 set(CURSES_NEED_WIDE TRUE)
 find_package(Curses REQUIRED)                           # ncursesw 6.6 installed: /usr/include/ncursesw, pkg-config 6.6.20251231
-add_library(saveed_core STATIC src/core/...)
-target_link_libraries(saveed_core PUBLIC starspeed::formats starspeed::save starspeed::import starspeed::vfs
+add_library(ss_edit_core STATIC src/core/...)
+target_link_libraries(ss_edit_core PUBLIC starspeed::formats starspeed::save starspeed::import starspeed::vfs
   starspeed::game_world starspeed::game_trade starspeed::game_survey starspeed::game_combat starspeed::game_dialog
   starspeed::game_dialog_data)
-add_executable(saveed src/main.cpp src/tui/...)
-target_link_libraries(saveed PRIVATE saveed_core ${CURSES_LIBRARIES})
-target_include_directories(saveed PRIVATE ${CURSES_INCLUDE_DIRS})
+add_executable(ss-edit src/main.cpp src/tui/...)
+target_link_libraries(ss-edit PRIVATE ss_edit_core ${CURSES_LIBRARIES})
+target_include_directories(ss-edit PRIVATE ${CURSES_INCLUDE_DIRS})
 ```
 
 Dependencies that come along (`starspeed/cmake/deps.cmake`):
@@ -593,59 +549,59 @@ Dependencies that come along (`starspeed/cmake/deps.cmake`):
   audio and the whole game.
 
 Coupling: the tool builds against whatever the starspeed checkout holds. Pin a commit in the README and run
-the round-trip tests (§10) after updating starspeed.
+the round-trip tests (§9) after updating starspeed.
 
-### 6.2 TUI library
+### 5.2 TUI library
 
 - **ncursesw** (installed, no download, C API, stable): recommended.
 - **FTXUI** (nicer widgets, would need FetchContent from GitHub): not recommended. It is not on this machine,
   and the build would depend on the network.
 
 Wrap curses in a thin `tui/` layer: windows, a list widget, a number field and a status line. The editing
-model stays independent of it, and the command-line mode (§8) shares it.
+model stays independent of it, and the command-line mode (§7) shares it.
 
-### 6.3 Module layout of the new repo
+### 5.3 Module layout of the new repo
 
 ```
-starspeed-saveed/
+starspeed-edit/
   CMakeLists.txt            (above)
   README.md                 build, STARSPEED_DIR, offline deps, usage
   src/main.cpp              argument parsing: TUI or command mode
-  src/core/sav_file.{h,cpp}     .SAV: bytes + formats::parse_sav for decoding; byte patching for writing (§9)
+  src/core/sav_file.{h,cpp}     .SAV: bytes + formats::parse_sav for decoding; byte patching for writing (§8)
   src/core/json_file.{h,cpp}    port JSON: nlohmann document; validation through save::read_save
-  src/core/model.{h,cpp}        the editable game model (§4) over either file kind; one change = one transaction
-  src/core/ship.{h,cpp}         slot map (§4.2 table), fit/repair/damage ops on combat::ship_systems
+  src/core/model.{h,cpp}        the editable game model (§3) over either file kind; one change = one transaction
+  src/core/ship.{h,cpp}         slot map (§3.2 table), fit/repair/damage ops on combat::ship_systems
   src/core/names.{h,cpp}        game-data names via import::extract_content; fallback labels
-  src/core/presets.{h,cpp}      the presets of §7.3, as lists of model changes
-  src/core/validate.{h,cpp}     invariants (§9.3)
-  src/core/trade_gate.{h,cpp}   dialog start-rule evaluation for "willing to trade" (§4.6)
+  src/core/presets.{h,cpp}      the presets of §6.3, as lists of model changes
+  src/core/validate.{h,cpp}     invariants (§8.3)
+  src/core/trade_gate.{h,cpp}   dialog start-rule evaluation for "willing to trade" (§3.6)
   src/tui/...                   curses screens
   src/cli/...                   command mode
   tests/                        GoogleTest or doctest; fixtures copied (not linked) from the oracle saves at test time
 ```
 
-### 6.4 Library API per aspect
+### 5.4 Library API per aspect
 
 | aspect | starspeed API | gap and fallback |
 |---|---|---|
 | .SAV parse | `formats::parse_sav` (`engine/formats/original/sav.h:86`), `original_save::word/byte/dword` (`:75-77`), `sav_field_shape` (`:84`), `ship_bytes` (`:80`) | — |
-| .SAV write | `formats::write_sav` (`sav.h:91`) | **Not byte-exact** on real saves: `write_cluster` rewrites each name as text+NUL+spaces (`cluster.cpp:369-372`), but the game pads renamed systems with NULs. Verified: `PLAY1.SAV` has 10 such names, and bak..bak6 have 1-10. Fallback: patch bytes in the original buffer at offsets computed from `sav_field_shape`. Starspeed change S1 in §11. |
+| .SAV write | `formats::write_sav` (`sav.h:91`) | **Not byte-exact** on real saves: `write_cluster` rewrites each name as text+NUL+spaces (`cluster.cpp:369-372`), but the game pads renamed systems with NULs. Verified: `PLAY1.SAV` has 10 such names, and bak..bak6 have 1-10. Fallback: patch bytes in the original buffer at offsets computed from `sav_field_shape`. Starspeed change S1 in §10. |
 | cluster tables | `formats::parse_cluster` (`cluster.h:291`), `content::star_system` (`content/cluster.h:11-33`) | read-only use |
-| JSON parse/validate | `save::parse_text`, `save::read_save` (`engine/save/save.h:99-104`) with `world_serializers()` (`world_save.h`), `trade::add_cargo_serializer` (`trade_components.h:16`), `survey::add_mining_serializer` (`survey.h:54`) into a scratch `entt::registry` | Use for validation only; edit the `nlohmann::json` document itself (§9.2) |
+| JSON parse/validate | `save::parse_text`, `save::read_save` (`engine/save/save.h:99-104`) with `world_serializers()` (`world_save.h`), `trade::add_cargo_serializer` (`trade_components.h:16`), `survey::add_mining_serializer` (`survey.h:54`) into a scratch `entt::registry` | Use for validation only; edit the `nlohmann::json` document itself (§8.2) |
 | JSON write | `nlohmann::json::dump(2)`, the same call as `save::to_text` (`save.cpp:217`) | Do **not** rebuild the document with `write_save`: it drops `cluster` and `ship` (`campaign_save.cpp:64-81` adds them outside it). It also renames legacy `raw.<hex>` variables (`world_save.cpp:78-81`), so the text changes. |
 | variable names | `common::variable_name/variable_address/race_field/record_address` (`world_fields.h:12-21`) | — |
-| ship slots, working rules | `combat::ship_systems` public members `raw`, `kind_counts`, `spares`, `flash`, `fitted_at/working_at/stamp_at`, `refresh()` (`ship_systems.h:49-79`) | The group sizes are public (`:26`). The slot→column map and `pick_slot` order are private to `engine_room.cpp:121-127` (anonymous namespace), so the tool duplicates the §4.2 table, citing the source. Alternative at run time: the `engine.ui.hits_0..4` blobs (column at byte +14, `campaign.cpp:301-310`). Mapping the five .SAV groups into `raw` (skipping the 2 pad bytes) is private to campaign export/import (`campaign_save.cpp:229-236`, `sav.cpp:262-271`); the tool repeats those 8 lines. |
-| item names, races, item→cell | `import::detect_game`, `formats::build_program_image`, `import::shipped_manifest`, `import::extract_content` (§5) | `screens::race_name` lives in `game_screens` (heavy); the tool repeats its 6 lines (`screens.cpp:52-60`) |
+| ship slots, working rules | `combat::ship_systems` public members `raw`, `kind_counts`, `spares`, `flash`, `fitted_at/working_at/stamp_at`, `refresh()` (`ship_systems.h:49-79`) | The group sizes are public (`:26`). The slot→column map and `pick_slot` order are private to `engine_room.cpp:121-127` (anonymous namespace), so the tool duplicates the §3.2 table, citing the source. Alternative at run time: the `engine.ui.hits_0..4` blobs (column at byte +14, `campaign.cpp:301-310`). Mapping the five .SAV groups into `raw` (skipping the 2 pad bytes) is private to campaign export/import (`campaign_save.cpp:229-236`, `sav.cpp:262-271`); the tool repeats those 8 lines. |
+| item names, races, item→cell | `import::detect_game`, `formats::build_program_image`, `import::shipped_manifest`, `import::extract_content` (§4) | `screens::race_name` lives in `game_screens` (heavy); the tool repeats its 6 lines (`screens.cpp:52-60`) |
 | trade rows | `trade::price_row::from_bytes` (`trade.h:43`), constants `trade.h:15-29` | — |
 | deposits | `survey::is_mined/deposit_type/no_deposit/mined_marker` (`survey.h:11-22`) | — |
 | standing clamp | `common::clamp_standings` (`games/common/campaign/races.h:61-62`) | Lives in `game_campaign` (heavy). Duplicate the clamp to 1..24. |
 | trade gate | `dialog::parse_conversation` (`dialog.h:298`), `dialog::holds` (`dialog.h:152`), the shipped graphs `dialogs::shipped(key)` (target `game_dialog_data`; used at `game_internal.h:62-69`) | Derived inputs need campaign code; report "cannot tell" |
-| ending checks | none public: `colony_ship_waits` and `congratulate_if_met` are campaign members | Re-implement the two checks of §4.7 as read-only indicators |
-| campaign load as an end-to-end check | `campaign::load` + `load_from` / `import_original_save` (`campaign.h:52-53`, `:180-184`, `:191`) | Needs the full game data and builds screens. Use it only in tests (§10), as `journey_screens_oracle_test.cpp:427-438` does. |
+| ending checks | none public: `colony_ship_waits` and `congratulate_if_met` are campaign members | Re-implement the two checks of §3.7 as read-only indicators |
+| campaign load as an end-to-end check | `campaign::load` + `load_from` / `import_original_save` (`campaign.h:52-53`, `:180-184`, `:191`) | Needs the full game data and builds screens. Use it only in tests (§9), as `journey_screens_oracle_test.cpp:427-438` does. |
 
 ---
 
-## 7. TUI screens, keys and presets
+## 6. TUI screens, keys and presets
 
 Layout: 80x24 minimum.
 - Top line: the file and its kind ("PLAY1.SAV · Hyperspeed v3 · 19 systems · cluster 1").
@@ -653,10 +609,10 @@ Layout: 80x24 minimum.
 - Body: the section.
 - Bottom line: key help and the "modified" marker.
 
-### 7.1 Screens
+### 6.1 Screens
 
 ```
-┌ saveed ─ PLAY1.SAV · Hyperspeed .SAV v3 · Cerberus? (cluster 1) · 19 systems ──────── [modified] ┐
+┌ ss-edit ─ PLAY1.SAV · Hyperspeed .SAV v3 · Cerberus? (cluster 1) · 19 systems ─────── [modified] ┐
 │ 1 Supplies      │  SUPPLIES                                     value   max   game sets          │
 │ 2 Engine room   │ > Fuel                                         242   500   500 at home base    │
 │ 3 Hold & spares │   Missile chassis                               10    10   10 at home base     │
@@ -724,7 +680,7 @@ Layout: 80x24 minimum.
   need `U` (unlock) and a confirmation.
 - **Diff** (`D` from anywhere) lists every byte that will change, grouped by field, before writing.
 
-### 7.2 Keys and navigation
+### 6.2 Keys and navigation
 
 | keys | action |
 |---|---|
@@ -740,7 +696,7 @@ Layout: 80x24 minimum.
 | `?` | help |
 | `/` | search names in the list |
 
-### 7.3 Presets
+### 6.3 Presets
 
 Each preset is one transaction, so `u` undoes it all.
 
@@ -750,8 +706,7 @@ Each preset is one transaction, so `u` undoes it all.
   - slot records' tier byte = tier−1;
   - recompute `kind_counts[0..9]`, then `refresh()`;
   - flash all 0;
-  - selector[c] = max tier − 1;
-  - this is the 2026-10-30 edit.
+  - selector[c] = max tier − 1.
 - **R, Repair only**:
   - every slot with hit = 1 → fitted = its record's tier byte + 1 (or 1), hit = 0;
   - recount, refresh, mend panels.
@@ -774,21 +729,21 @@ Each preset is one transaction, so `u` undoes it all.
 
 ---
 
-## 8. Command-line mode
+## 7. Command-line mode
 
 Same model and presets, no curses:
 
 ```
-saveed show  FILE [--json]                      # everything of §4 as text or JSON
-saveed set   FILE fuel=500 missiles=10 pods=3 resources.metal=5 race.fel.treaty=1 race.fel.standing=12 \
+ss-edit show  FILE [--json]                     # everything of §3 as text or JSON
+ss-edit set   FILE fuel=500 missiles=10 pods=3 resources.metal=5 race.fel.treaty=1 race.fel.standing=12 \
              slot.thruster.6=3 spare.burner.3=10 system."PLANET 1342".deposit.3=colony
-saveed preset FILE full-supplies best-components spares [--race FEL] [--system "PLANET 1342"]
-saveed diff  FILE OTHER                         # field-level differences
-saveed check FILE                               # validation only; exit 1 on problems
+ss-edit preset FILE full-supplies best-components spares [--race FEL] [--system "PLANET 1342"]
+ss-edit diff  FILE OTHER                        # field-level differences
+ss-edit check FILE                              # validation only; exit 1 on problems
 common: --data DIR, --dry-run (print diff, write nothing), --backup-dir DIR, --force (written-since-load)
 ```
 
-- Names are matched case-insensitively against the §5 names. Numeric ids are accepted too.
+- Names are matched case-insensitively against the §4 names. Numeric ids are accepted too.
 - Exit codes:
 
   | code | meaning |
@@ -801,18 +756,18 @@ common: --data DIR, --dry-run (print diff, write nothing), --backup-dir DIR, --f
 
 ---
 
-## 9. Safety
+## 8. Safety
 
 1. **Never destroy a save.**
-   - Before the first write of a session, copy the file to `<file>.saveed-<YYYYmmdd-HHMMSS>.bak` with mode
-     and mtime kept. Do not reuse the `.bakN` names: those are the user's from 2026-10-30.
+   - Before the first write of a session, copy the file to `<file>.ss-edit-<YYYYmmdd-HHMMSS>.bak` with mode
+     and mtime kept. Do not reuse `.bakN` names, which may already be in use.
    - Write to a temp file in the same directory, `fsync` it, then `rename` it over the target, then `fsync`
      the directory.
    - Refuse to follow symlinks out of the directory.
 2. **Byte-exact for everything untouched.**
    - **.SAV**: keep the original bytes. Each edit is a patch (offset, old bytes, new bytes), checked against
      the old bytes before it is applied. Use `parse_sav` only to decode and locate. Never use `write_sav` to
-     produce the file, because of the name-padding problem (§6.4).
+     produce the file, because of the name-padding problem (§5.4).
    - Test: load, then write with no edits, must give identical bytes for every sample save.
    - **JSON**: parse with nlohmann into an ordered (std::map) document; change only the edited values; dump
      with `dump(2)`, no trailing newline.
@@ -822,11 +777,11 @@ common: --data DIR, --dry-run (print diff, write nothing), --backup-dir DIR, --f
    - `version ∈ {1,3}`;
    - the size equals `2 + 2 + 97N + Σ blocks` (`sav.cpp:192-193`);
    - current and destination < N;
-   - every value within the §4 ranges;
+   - every value within the §3 ranges;
    - fitted ≤ max tier of its column;
    - kind_counts equal fitted counts;
    - working equals `refresh()` of fitted;
-   - the slot-record column matches §4.2;
+   - the slot-record column matches §3.2;
    - in JSON: `components[item] == spares[cell]`, `location.system` is a system entity,
      `chart.selected` is in 1..N, standings are 1..24, and `save::read_save` succeeds on a scratch registry.
    - The game itself checks only the version word. Bad values would reach game code unchecked, so validation
@@ -853,7 +808,7 @@ common: --data DIR, --dry-run (print diff, write nothing), --backup-dir DIR, --f
 
 ---
 
-## 10. Test plan
+## 9. Test plan
 
 Unit tests in the tool repo (no game data needed):
 1. **Round trip, .SAV**: for each of the 8 oracle saves and copies of `PLAY1.SAV*`, load and save with no
@@ -866,13 +821,13 @@ Unit tests in the tool repo (no game data needed):
 3. **Offsets**:
    - v1 N=19: fuel at 1855, spares at 2723, groups at 3679, records at 3860, cluster index at 4740.
    - v3: 1855, 3275, 4855, 5036, 5146.
-   - Compute the expected values independently of the code under test (the §3.1 table).
+   - Compute the expected values independently of the code under test (the §2.1 table).
 4. **Invariants**: after each preset, on each sample:
    - kind_counts equal fitted counts;
    - working equals `refresh()`;
    - JSON components equal spares;
    - the diff touches only the fields the preset names.
-5. **Regression on the 2026-10-30 edit**: applying "best components" to `PLAY1.SAV.bak3` must give the
+5. **Regression on the hand edit**: applying "best components" to `PLAY1.SAV.bak3` must give the
    same component bytes the hand edit gave in `PLAY1.SAV.bak4`, apart from fields the user changed by play.
    Compare the component blocks only.
 
@@ -902,7 +857,7 @@ in the evening per the user's preference):
 
 ---
 
-## 11. Small starspeed changes that would help (not made)
+## 10. Small starspeed changes that would help (not made)
 
 | # | change | where | benefit |
 |---|---|---|---|
@@ -916,7 +871,7 @@ in the evening per the user's preference):
 
 ---
 
-## 12. Open questions and unverified items
+## 11. Open questions and unverified items
 
 1. **System names in the UI**: Thruster Bay, Screen Generators, Blaster Turret Bay, Spindrive and Main Gun
    for groups 0..4 are inferred from component types and the manual. They could be checked against
@@ -941,7 +896,7 @@ in the evening per the user's preference):
     the code (`save.cpp`, `campaign_save.cpp`) and on round-trip tests still to be written.
 11. **Hand-edited JSON** with non-UTF-8 names would make `dump` throw (nlohmann's strict UTF-8). Not
     expected, but handle it as "unknown format".
-12. The HS trade-row mapping in the 2026-10-30 session (row = race) contradicts the port (row = race−2).
+12. The HS trade-row mapping used in the hand edits (row = race) contradicts the port (row = race−2).
     The design follows the port; confirm with one in-game trade after editing a price.
 
 Scratch scripts used for this research (read-only on all saves):

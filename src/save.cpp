@@ -14,7 +14,7 @@
 #include <fstream>
 #include <unistd.h>
 
-namespace saveed {
+namespace ss_edit {
 
 using starspeed::core::errc;
 using starspeed::core::fail;
@@ -437,18 +437,18 @@ result<fs::path> write_save_file(const save_file& save, const fs::path& path, co
     if (auto check = save_file::parse(text); !check)
         return std::unexpected(check.error());
 
-    // The copy of what was there: <name>.saveed-<time>.bak, numbered if there is one already.
+    // The copy of what was there: <name>.ss-edit-<time>.bak, numbered if there is one already.
     const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
     char stamp[32];
     std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", std::localtime(&t));
-    fs::path backup = target.string() + ".saveed-" + stamp + ".bak";
+    fs::path backup = target.string() + ".ss-edit-" + stamp + ".bak";
     for (int n = 2; fs::exists(backup); ++n)
-        backup = target.string() + ".saveed-" + stamp + "-" + std::to_string(n) + ".bak";
+        backup = target.string() + ".ss-edit-" + stamp + "-" + std::to_string(n) + ".bak";
     fs::copy_file(target, backup, ec);
     if (ec)
         return fail(errc::io, "cannot back up to " + backup.string() + ": " + ec.message());
 
-    const fs::path temp = target.string() + ".saveed-tmp";
+    const fs::path temp = target.string() + ".ss-edit-tmp";
     const int fd = ::open(temp.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0)
         return fail(errc::io, "cannot write " + temp.string());
@@ -470,4 +470,4 @@ result<fs::path> write_save_file(const save_file& save, const fs::path& path, co
     return backup;
 }
 
-} // namespace saveed
+} // namespace ss_edit

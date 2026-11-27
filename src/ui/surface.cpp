@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cwchar>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -186,4 +186,4 @@ std::string surface::row(int y) const {
     return out;
 }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

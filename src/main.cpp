@@ -5,34 +5,34 @@
 #include <cstdlib>
 #include <string>
 
-using namespace saveed;
+using namespace ss_edit;
 namespace fs = std::filesystem;
 
 namespace {
 
-constexpr const char* usage = R"(starspeed-saveed: edit saved games of Lightspeed, Hyperspeed and the starspeed port
+constexpr const char* usage = R"(starspeed-edit: edit saved games of Lightspeed, Hyperspeed and the starspeed port
 
-  saveed [FILE]                      the full-screen editor (with no FILE, pick from the saves found)
-  saveed list                        the saves found
-  saveed show FILE [SECTION]         every field with its key and value
-  saveed set FILE KEY=VALUE...       change fields (VALUE: a number, a name, max, yes, no)
-  saveed preset FILE NAME... [--race RACE]
-  saveed presets                     the presets
-  saveed diff FILE OTHER             the fields that differ
-  saveed check FILE                  what is odd about a save
+  ss-edit [FILE]                     the full-screen editor (with no FILE, pick from the saves found)
+  ss-edit list                       the saves found
+  ss-edit show FILE [SECTION]        every field with its key and value
+  ss-edit set FILE KEY=VALUE...      change fields (VALUE: a number, a name, max, yes, no)
+  ss-edit preset FILE NAME... [--race RACE]
+  ss-edit presets                    the presets
+  ss-edit diff FILE OTHER            the fields that differ
+  ss-edit check FILE                 what is odd about a save
 
   --data DIR     a folder holding the game, for the names (also STARSPEED_DATA_LS, _HS)
-  --saves DIR    one more folder to look for saves in
+  --saves DIR    the folder of saved games, in place of the port's (may be given more than once)
   --dry-run      say what would change and write nothing
-  --color=256|8|none    the editor's colours (also SAVEED_COLOR; NO_COLOR is honoured)
-  --theme=dark|light    for the terminal's background (also SAVEED_THEME)
-  --ascii               plain characters only (also SAVEED_ASCII=1)
+  --color=256|8|none    the editor's colours (also SS_EDIT_COLOR; NO_COLOR is honoured)
+  --theme=dark|light    for the terminal's background (also SS_EDIT_THEME)
+  --ascii               plain characters only (also SS_EDIT_ASCII=1)
 
-Writing keeps the old file beside the new one as FILE.saveed-TIME.bak.
+Writing keeps the old file beside the new one as FILE.ss-edit-TIME.bak.
 )";
 
 int fail_with(const std::string& message, int code = 1) {
-    std::fprintf(stderr, "saveed: %s\n", message.c_str());
+    std::fprintf(stderr, "ss-edit: %s\n", message.c_str());
     return code;
 }
 
@@ -58,10 +58,10 @@ int main(int argc, char** argv) {
     std::string race;
     bool dry = false;
     ui::look_options look;
-    for (const auto& [variable, name] : {std::pair{"SAVEED_COLOR", "color"}, std::pair{"SAVEED_THEME", "theme"}})
+    for (const auto& [variable, name] : {std::pair{"SS_EDIT_COLOR", "color"}, std::pair{"SS_EDIT_THEME", "theme"}})
         if (const char* v = std::getenv(variable); v && *v && !look_option(look, name, v))
             return fail_with(std::string(variable) + " does not take " + v, 2);
-    if (const char* v = std::getenv("SAVEED_ASCII"); v && *v && std::string(v) != "0")
+    if (const char* v = std::getenv("SS_EDIT_ASCII"); v && *v && std::string(v) != "0")
         look.ascii = true;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -92,9 +92,7 @@ int main(int argc, char** argv) {
     const std::string command = args.empty() ? "" : args[0];
 
     if (command == "list") {
-        auto more = saves;
-        more.insert(more.end(), data.begin(), data.end());
-        for (const auto& f : find_saves(more))
+        for (const auto& f : find_saves(saves, data))
             std::printf("%s\t%s\n", f.path.string().c_str(), f.about.c_str());
         return 0;
     }
@@ -186,7 +184,7 @@ int main(int argc, char** argv) {
                     break;
                 }
             if (!found)
-                return fail_with("no field " + key + " (see: saveed show FILE)", 2);
+                return fail_with("no field " + key + " (see: ss-edit show FILE)", 2);
         }
     }
     auto before = save_file::parse(*original);

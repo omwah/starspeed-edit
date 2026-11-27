@@ -11,7 +11,7 @@
 #include <cstring>
 #include <string>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -204,4 +204,4 @@ int terminal::read() {
     }
 }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 enum class role : std::uint8_t {
     text, dim, faint, header, good, warn, bad, off, changed, tier1, tier2, tier3,
@@ -32,4 +32,4 @@ struct theme {
 /// The accent of a section, 0..5 as `sections()` lists them.
 role accent(std::size_t section);
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

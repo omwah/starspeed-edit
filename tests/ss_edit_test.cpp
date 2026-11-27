@@ -1,6 +1,6 @@
 // What the editor must never get wrong, tried on real saved games: untouched files stay as they are, edits arrive in
 // the port as made, and the port's own saves can be edited and loaded again. Saved games are copied before anything
-// is done to them. SAVEED_SAVES names the folders of .SAV files (colon separated); STARSPEED_DATA_LS and _HS the
+// is done to them. SS_EDIT_SAVES names the folders of .SAV files (colon separated); STARSPEED_DATA_LS and _HS the
 // games.
 #include "model.h"
 
@@ -14,7 +14,7 @@
 #include <map>
 #include <set>
 
-using namespace saveed;
+using namespace ss_edit;
 namespace fs = std::filesystem;
 namespace common = starspeed::games::common;
 
@@ -247,12 +247,12 @@ void try_save(const fs::path& original, const fs::path& dir) {
 
 int main() {
     check_names();
-    const char* folders = std::getenv("SAVEED_SAVES");
+    const char* folders = std::getenv("SS_EDIT_SAVES");
     if (!folders) {
-        std::puts("SAVEED_SAVES is not set");
+        std::puts("SS_EDIT_SAVES is not set");
         return 2;
     }
-    const auto dir = fs::temp_directory_path() / "saveed_tests";
+    const auto dir = fs::temp_directory_path() / "ss_edit_tests";
     int tried = 0;
     const std::string all = folders;
     for (std::size_t at = 0; at <= all.size();) {

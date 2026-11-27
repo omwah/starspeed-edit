@@ -11,7 +11,7 @@
 #include <cstdlib>
 #include <set>
 
-namespace saveed {
+namespace ss_edit {
 
 namespace fs = std::filesystem;
 using starspeed::core::errc;
@@ -614,11 +614,24 @@ std::vector<std::string> differences(save_file& before, save_file& after, const 
     return out;
 }
 
-std::vector<found_save> find_saves(const std::vector<fs::path>& more) {
-    std::vector<fs::path> dirs = more;
-    if (const char* home = std::getenv("HOME")) {
-        dirs.push_back(fs::path(home) / ".local/share/starspeed");
-    }
+namespace {
+
+/// Where the port keeps its saves unless told otherwise; empty if the environment does not say.
+fs::path port_save_dir() {
+    if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg)
+        return fs::path(xdg) / "starspeed";
+    if (const char* home = std::getenv("HOME"))
+        return fs::path(home) / ".local/share/starspeed";
+    return {};
+}
+
+} // namespace
+
+std::vector<found_save> find_saves(const std::vector<fs::path>& save_dirs, const std::vector<fs::path>& more) {
+    std::vector<fs::path> dirs = save_dirs;
+    if (dirs.empty())
+        dirs.push_back(port_save_dir());
+    dirs.insert(dirs.end(), more.begin(), more.end());
     std::error_code ec;
     dirs.push_back(fs::current_path(ec));
     std::vector<std::pair<fs::file_time_type, found_save>> found;
@@ -650,4 +663,4 @@ std::vector<found_save> find_saves(const std::vector<fs::path>& more) {
     return out;
 }
 
-} // namespace saveed
+} // namespace ss_edit

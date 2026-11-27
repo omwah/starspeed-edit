@@ -5,7 +5,7 @@
 #include <map>
 #include <optional>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 /// What the command line or the environment asks for; unset: found out from the terminal.
 struct look_options {
@@ -35,4 +35,4 @@ private:
     std::map<std::pair<int, int>, int> pairs_;
 };
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

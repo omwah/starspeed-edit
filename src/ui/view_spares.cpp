@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <array>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -142,4 +142,4 @@ private:
 
 std::unique_ptr<view> make_spares(const context& c) { return std::make_unique<spares_view>(c); }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

@@ -1,4 +1,4 @@
-# starspeed-saveed
+# starspeed-edit
 
 A saved-game editor for Lightspeed and Hyperspeed, for play testing. It edits:
 
@@ -7,8 +7,12 @@ A saved-game editor for Lightspeed and Hyperspeed, for play testing. It edits:
 
 ## Use
 
-    ./saveed                 pick a saved game from those found, then edit it
-    ./saveed FILE            edit that file
+    ./ss-edit                pick a saved game from those found, then edit it
+    ./ss-edit FILE           edit that file
+
+Saved games are looked for in the port's folder (`$XDG_DATA_HOME/starspeed`, otherwise `~/.local/share/starspeed`),
+the current folder and the game folders. `--saves DIR` names a folder to use in place of the port's, for example the
+one holding the original game's `.SAV` files; it may be given more than once.
 
 The first run builds the tool (it needs the `starspeed` checkout beside this one, CMake, a C++23 compiler and
 `libncurses-dev`). Component and race names are read from your game files: the folders in `STARSPEED_DATA_LS` and
@@ -39,19 +43,19 @@ light background, `--ascii` if the signs do not line up.
 
 ## Command line
 
-    ./saveed list
-    ./saveed show FILE [supplies|engine-room|spares|systems|races|expedition]
-    ./saveed set FILE fuel=500 pods=3 race.fel.standing=12 spare.fast-burner=20
-    ./saveed preset FILE god ending
-    ./saveed preset FILE friend --race fel
-    ./saveed diff FILE OTHER
-    ./saveed check FILE
+    ./ss-edit list
+    ./ss-edit show FILE [supplies|engine-room|spares|systems|races|expedition]
+    ./ss-edit set FILE fuel=500 pods=3 race.fel.standing=12 spare.fast-burner=20
+    ./ss-edit preset FILE god ending
+    ./ss-edit preset FILE friend --race fel
+    ./ss-edit diff FILE OTHER
+    ./ss-edit check FILE
 
-`--dry-run` shows the changes without writing. Keys are the last column of `show`. Presets: `./saveed presets`.
+`--dry-run` shows the changes without writing. Keys are the last column of `show`. Presets: `./ss-edit presets`.
 
 ## Safety
 
-- Writing keeps the old file as `FILE.saveed-TIME.bak`.
+- Writing keeps the old file as `FILE.ss-edit-TIME.bak`.
 - Only what you change is changed: a `.SAV` keeps every other byte.
 - A file that changed on disk since it was read is not overwritten unasked.
 - A running game that saves to the same name before loading it overwrites the edit.
@@ -67,12 +71,12 @@ light background, `--ascii` if the signs do not line up.
 
 ## Tests
 
-    cmake --build build -j6 --target saveed_tests saveed_ui_tests
-    export SAVEED_SAVES=DIR[:DIR...] STARSPEED_DATA_LS=... STARSPEED_DATA_HS=...
-    build/saveed_tests
-    build/saveed_ui_tests
+    cmake --build build -j6 --target ss_edit_tests ss_edit_ui_tests
+    export SS_EDIT_SAVES=DIR[:DIR...] STARSPEED_DATA_LS=... STARSPEED_DATA_HS=...
+    build/ss_edit_tests
+    build/ss_edit_ui_tests
 
-`saveed_tests` copies each `.SAV` it finds, checks that nothing changes unasked, applies edits and presets, loads the
-result in the port, then edits the port's own save and loads that too. `saveed_ui_tests` draws every screen without
+`ss_edit_tests` copies each `.SAV` it finds, checks that nothing changes unasked, applies edits and presets, loads the
+result in the port, then edits the port's own save and loads that too. `ss_edit_ui_tests` draws every screen without
 a terminal at three sizes and in plain ASCII, checks that every field can be reached and that arrows change nothing,
 writes and undoes on copies, and presses 30,000 random keys on each save.

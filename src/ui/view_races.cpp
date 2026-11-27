@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <array>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -175,4 +175,4 @@ private:
 
 std::unique_ptr<view> make_races(const context& c) { return std::make_unique<races_view>(c); }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

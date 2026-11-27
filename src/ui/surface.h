@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 /// What lies behind a cell: the terminal's own background, the cursor's row, or the header bar.
 enum class ground : std::uint8_t { plain, tint, bar };
@@ -67,4 +67,4 @@ private:
     std::vector<cell> cells_;
 };
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

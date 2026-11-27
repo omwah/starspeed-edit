@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace saveed {
+namespace ss_edit {
 
 using starspeed::games::combat::ship_systems;
 template <class T> using result = starspeed::core::result<T>;
@@ -96,4 +96,4 @@ result<std::filesystem::path> write_save_file(const save_file& save, const std::
 
 result<std::string> read_file(const std::filesystem::path& path);
 
-} // namespace saveed
+} // namespace ss_edit

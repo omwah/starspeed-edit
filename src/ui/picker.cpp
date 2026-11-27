@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <ctime>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -66,7 +66,7 @@ void picker::draw(surface& s) {
     const int n = static_cast<int>(list.size()), w = std::min(s.width(), 140);
     s.shade(0, 0, s.width(), ground::bar);
     s.put(0, 0, std::string(static_cast<std::size_t>(s.width()), ' '), role::header);
-    s.put(0, 1, "saveed " + std::string(s.look().sign(glyph::vline)) + " Choose a Saved Game", role::header, true);
+    s.put(0, 1, "ss-edit " + std::string(s.look().sign(glyph::vline)) + " Choose a Saved Game", role::header, true);
     const auto count = std::to_string(found_.size()) + " Found, Newest First";
     s.put(0, s.width() - 1 - columns(count), count, role::header);
     const rect box{2, 0, s.height() - 5, w};
@@ -114,7 +114,7 @@ void picker::draw(surface& s) {
     if (finding_)
         s.put(s.height() - 2, 1, "Find: " + typed_ + "_", role::text, true);
     else
-        s.put(s.height() - 2, 1, "Give another folder of saves with --saves DIR.", role::dim);
+        s.put(s.height() - 2, 1, "Choose the folder of saved games with --saves DIR.", role::dim);
     int x = 1;
     const hints keys = finding_ ? hints{{"Type", "to Find"}, {"Enter", "Open"}, {"Esc", "Clear"}}
                                 : hints{{s.look().unicode ? "↑↓" : "^v", "Move"}, {"Enter", "Open"}, {"/", "Find"}, {"q", "Quit"}};
@@ -155,4 +155,4 @@ void picker::key(int k) {
         move_cursor(k, at_, n, rows_);
 }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

@@ -2,7 +2,7 @@
 
 #include <array>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 std::string_view theme::sign(glyph g) const {
     struct forms {
@@ -26,4 +26,4 @@ role accent(std::size_t section) {
     return section < list.size() ? list[section] : role::acc_plain;
 }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

@@ -4,7 +4,7 @@
 
 #include <optional>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 /// What a key did to a popup: whether it closes, and what to do then.
 struct outcome {
@@ -62,4 +62,4 @@ std::unique_ptr<popup_box> make_number(number_setup setup);
 /// The presets, with the sections each changes; `chosen` gets its index.
 std::unique_ptr<popup_box> make_presets(std::function<void(int)> chosen);
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

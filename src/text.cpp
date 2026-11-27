@@ -4,7 +4,7 @@
 #include <array>
 #include <cctype>
 
-namespace saveed {
+namespace ss_edit {
 
 namespace {
 
@@ -116,4 +116,4 @@ std::u32string wide(std::string_view s) {
     return out;
 }
 
-} // namespace saveed
+} // namespace ss_edit

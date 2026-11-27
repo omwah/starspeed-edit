@@ -5,7 +5,7 @@
 
 #include <cstdio>
 
-namespace saveed {
+namespace ss_edit {
 
 namespace {
 
@@ -24,9 +24,7 @@ int run_tui(std::filesystem::path file, const std::vector<std::filesystem::path>
             const std::vector<std::filesystem::path>& save_dirs, const ui::look_options& look) {
     std::vector<found_save> found;
     if (file.empty()) {
-        auto more = save_dirs;
-        more.insert(more.end(), data.begin(), data.end());
-        found = find_saves(more);
+        found = find_saves(save_dirs, data);
         if (found.empty()) {
             std::fputs("no saved games found; name one on the command line, or give --saves DIR\n", stderr);
             return 1;
@@ -57,4 +55,4 @@ int run_tui(std::filesystem::path file, const std::vector<std::filesystem::path>
     return 0;
 }
 
-} // namespace saveed
+} // namespace ss_edit

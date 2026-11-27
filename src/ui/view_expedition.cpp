@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -213,4 +213,4 @@ private:
 
 std::unique_ptr<view> make_expedition(const context& c) { return std::make_unique<expedition_view>(c); }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

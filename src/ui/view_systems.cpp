@@ -5,7 +5,7 @@
 #include <array>
 #include <cctype>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -334,4 +334,4 @@ private:
 
 std::unique_ptr<view> make_systems(const context& c) { return std::make_unique<systems_view>(c); }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

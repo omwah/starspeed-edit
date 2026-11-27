@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <array>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 namespace {
 
@@ -122,4 +122,4 @@ private:
 
 std::unique_ptr<view> make_supplies(const context& c) { return std::make_unique<supplies_view>(c); }
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui

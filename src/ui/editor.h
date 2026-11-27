@@ -5,7 +5,7 @@
 #include <array>
 #include <filesystem>
 
-namespace saveed::ui {
+namespace ss_edit::ui {
 
 constexpr int least_width = 80, least_height = 24;
 
@@ -47,7 +47,7 @@ private:
     void quit();
     void help();
     void open(std::unique_ptr<popup_box> box) { popups_.push_back(std::move(box)); }
-    std::vector<text_line> change_lines(const std::vector<saveed::change>& list) const;
+    std::vector<text_line> change_lines(const std::vector<ss_edit::change>& list) const;
 
     void find_key(int k);
     std::vector<std::size_t> matches_in(std::size_t section) const; ///< positions in the screen's order
@@ -77,4 +77,4 @@ private:
     bool finding_ = false, done_ = false, leave_after_ = false, small_ = false, leaving_small_ = false;
 };
 
-} // namespace saveed::ui
+} // namespace ss_edit::ui
