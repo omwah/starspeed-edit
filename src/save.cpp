@@ -367,27 +367,13 @@ private:
     json& player() { return doc_["entities"][player_]; }
     json& system(int i) { return doc_["entities"][order_[i]]; }
     const json& info(int i) const { return doc_["entities"][order_[i]]["star_system_info"]; }
-    // A variable by its name now, or under the name an older save gave it (`raw.<hex>`).
-    std::string key_of(const std::string& name) const {
-        const auto& p = doc_["entities"][player_];
-        if (!p.contains("variables") || p["variables"].contains(name))
-            return name;
-        const auto address = common::variable_address(name);
-        if (address)
-            for (const auto& [k, v] : p["variables"].items())
-                if (k.starts_with("raw.") && common::variable_address(k) == address)
-                    return k;
-        return name;
-    }
     std::int64_t variable(const std::string& name, std::int64_t otherwise) const {
         const auto& p = doc_["entities"][player_];
-        const auto key = key_of(name);
-        return p.contains("variables") && p["variables"].contains(key) ? p["variables"][key].get<std::int64_t>()
-                                                                       : otherwise;
+        return p.contains("variables") && p["variables"].contains(name) ? p["variables"][name].get<std::int64_t>()
+                                                                        : otherwise;
     }
     void set_variable(const std::string& name, std::int64_t v) {
-        const auto key = key_of(name);
-        player()["variables"][key] = v;
+        player()["variables"][name] = v;
     }
 
     json doc_;
