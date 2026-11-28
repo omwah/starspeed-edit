@@ -30,6 +30,14 @@ void too_small(surface& s, const std::string& held) {
 
 editor::editor(std::unique_ptr<save_file> save, std::filesystem::path path, names n, const theme& look)
     : save_(std::move(save)), path_(std::move(path)), names_(std::move(n)), look_(look), loaded_(save_->bytes()) {
+    build();
+    if (const auto trouble = problems(*save_); !trouble.empty())
+        say("Note: " + trouble.front(), role::warn);
+    else if (!names_.from_game)
+        say("Names are generic. Use --names-from with a port save, or --data with the game files.", role::warn);
+}
+
+void editor::build() {
     fields_ = fields_of(*save_, names_);
     read_disk();
     context_ = std::make_unique<context>(context{
@@ -37,10 +45,67 @@ editor::editor(std::unique_ptr<save_file> save, std::filesystem::path path, name
         [this](std::string text, role r) { say(std::move(text), r); }, [this](const std::string& k) { go(k); }});
     views_ = {make_supplies(*context_), make_engine(*context_), make_spares(*context_),
               make_systems(*context_),  make_races(*context_),  make_expedition(*context_)};
-    if (const auto trouble = problems(*save_); !trouble.empty())
-        say("Note: " + trouble.front(), role::warn);
-    else if (!names_.from_game)
-        say("Names are generic. Use --names-from with a port save, or --data with the game files.", role::warn);
+}
+
+void editor::reload() {
+    if (!changed()) {
+        reload_now();
+        return;
+    }
+    const int n = changes_in("");
+    open(make_message(
+        "Read the File Again?", role::warn,
+        {{{n == 1   ? std::string("1 change has not been written and would be lost.")
+           : n == 0 ? std::string("The changes not yet written would be lost.")
+                    : std::to_string(n) + " changes have not been written and would be lost."}},
+         {}},
+        key_line({{"y", "Read Again"}, {"n", "Keep Them (Esc)"}}),
+        [this](int k) -> outcome {
+            if (k == 'y' || k == 'Y')
+                return {true, [this] { reload_now(); }};
+            return {true, {}};
+        }));
+}
+
+// The file as it now is on disk takes the place of what is held: the cursor of each screen stays on its line, and
+// there is nothing to undo.
+void editor::reload_now() {
+    const auto name = path_.filename().string();
+    const auto bytes = read_file(path_);
+    if (!bytes) {
+        say(bytes.error().message, role::bad);
+        return;
+    }
+    const bool altered = *bytes != loaded_;
+    auto fresh = save_file::parse(*bytes);
+    if (!fresh) {
+        say("Not read: " + fresh.error().message + ". What was held is still here.", role::bad);
+        return;
+    }
+    if ((*fresh)->original_format() != save_->original_format() || (*fresh)->hyperspeed() != save_->hyperspeed()) {
+        say(name + " is now a save of another kind. Quit and open it again.", role::bad);
+        return;
+    }
+    std::vector<std::string> at;
+    for (const auto& v : views_) {
+        const auto* f = v->current(*context_);
+        at.push_back(f ? f->key : std::string());
+    }
+    const auto find = context_->find;
+    if (auto read = save_->restore(*bytes); !read) {
+        say("Not read: " + read.error().message, role::bad);
+        return;
+    }
+    loaded_ = save_->bytes();
+    undo_.clear(), redo_.clear();
+    if (!save_->item_names().empty())
+        names_ = names::of(*save_, {});
+    build();
+    context_->find = find;
+    for (std::size_t i = 0; i < views_.size(); ++i)
+        if (!at[i].empty() && context_->by_key(at[i]))
+            views_[i]->reveal(at[i], *context_);
+    say(altered ? "Read " + name + " again." : name + " has not changed on disk.", role::good);
 }
 
 void editor::read_disk() {
@@ -426,7 +491,7 @@ void editor::commit(bool force) {
                     return {true, [this] { commit(true); }};
                 return {true, [this] {
                             leave_after_ = false;
-                            say("Not written. Quit and open it again to edit what is there now.", role::warn);
+                            say("Not written. R reads what is there now.", role::warn);
                         }};
             }));
         return;
@@ -497,6 +562,7 @@ void editor::help() {
     lines.push_back({});
     head("File");
     keys("w", "Write (shows the changes first)");
+    keys("R", "Read the file again from disk");
     keys("u   U", "Undo, redo");
     keys("p", "Presets");
     keys("q", "Quit");
@@ -682,6 +748,7 @@ void editor::key(int k) {
     case 'w': leave_after_ = false, write(); return;
     case 'u': travel(undo_, redo_, true); return;
     case 'U': travel(redo_, undo_, false); return;
+    case 'R': reload(); return;
     case 'p': preset_menu(); return;
     case '?': help(); return;
     case '/': {

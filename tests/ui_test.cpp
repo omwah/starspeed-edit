@@ -1,3 +1,4 @@
+#include <fstream>
 // The screens, drawn without a terminal: at several sizes and in plain ASCII; every field reachable; the keys that
 // change, take back and write; and a long run of random keys. SS_EDIT_SAVES names the folders of saved games (they
 // are copied first).
@@ -184,6 +185,43 @@ void change_undo_write(const fs::path& original, const fs::path& dir) {
     CHECK(e.done(), original.string());
 }
 
+void spit(const fs::path& file, const std::string& bytes) {
+    std::ofstream(file, std::ios::binary) << bytes;
+}
+
+// R reads what is on disk now, asking first if something would be lost.
+void read_again(const fs::path& original, const fs::path& dir) {
+    const auto context = original.string() + " reload";
+    const auto file = dir / ("again" + original.extension().string());
+    fs::copy_file(original, file, fs::copy_options::overwrite_existing);
+    const ui::theme look{};
+    auto e = make(file, look);
+    const auto fuel = [&] { return e.state().by_key("fuel")->get(); };
+    const auto write_fuel = [&](int value) {
+        auto other = save_file::open(file);
+        (*other)->set(supply::fuel, value);
+        spit(file, (*other)->bytes());
+    };
+    write_fuel(111);
+    e.key('R');
+    CHECK(!e.popup_open() && fuel() == 111, context);
+    e.state().set(*e.state().by_key("fuel"), 222);
+    write_fuel(333);
+    e.key('R');
+    CHECK(e.popup_open(), context);
+    e.key('n');
+    CHECK(fuel() == 222, context);
+    e.key('R');
+    e.key('y');
+    CHECK(!e.popup_open() && fuel() == 333, context);
+    e.key('u');
+    CHECK(fuel() == 333, context);
+    spit(file, "not a saved game");
+    e.key('R');
+    CHECK(fuel() == 333, context);
+    draw_at(e, look, context);
+}
+
 void random_keys(const fs::path& original, const fs::path& dir) {
     ui::theme look;
     const auto copy = dir / "RANDOM.SAV";
@@ -192,7 +230,7 @@ void random_keys(const fs::path& original, const fs::path& dir) {
     std::mt19937 dice(7);
     std::vector<int> keys{key::up, key::down, key::left, key::right, key::page_up, key::page_down, key::home, key::end,
                           key::enter, key::escape, key::tab, key::backtab, key::backspace};
-    for (const char c : std::string("123456+-+-[] m0rac/nNpuUw?qyhjklgGfe5 "))
+    for (const char c : std::string("123456+-+-[] m0rac/nNpuUwR?qyhjklgGfe5 "))
         keys.push_back(c);
     for (int i = 0; i < 30000 && !e.done(); ++i) {
         // (Quitting ends the run, so a "y" is not given to the question.)
@@ -233,6 +271,7 @@ int main() {
             fs::create_directories(dir);
             every_view(entry.path()); // (reads only: nothing here writes)
             change_undo_write(entry.path(), dir);
+            read_again(entry.path(), dir);
             random_keys(entry.path(), dir);
             found.push_back({entry.path(), "", false, true, "Cicisbeo Home", entry.last_write_time()});
             ++tried;

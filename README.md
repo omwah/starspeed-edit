@@ -143,6 +143,7 @@ The keys:
 | `p` | Presets |
 | `u` `U` | Undo, redo |
 | `w` | Write. The changes are listed first, and nothing is written until you confirm |
+| `R` | Read the file again from disk, for instance after the game has saved over it. Unwritten changes are dropped, after asking |
 | `?` | Every key and sign |
 | `q` | Quit. It asks first if there are changes not written |
 

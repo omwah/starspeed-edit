@@ -42,6 +42,9 @@ private:
     void preset_menu();
     void race_menu(int preset);
     void run_preset(int preset, int race);
+    void build(); ///< the fields and the six screens, from the save as it now is
+    void reload();
+    void reload_now();
     void write();
     void commit(bool force);
     void quit();

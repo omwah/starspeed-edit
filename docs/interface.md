@@ -1640,6 +1640,7 @@ Between 80 and 99 columns the 80-column layouts are used. The step to the 100-co
 | `u` | Undo |
 | `U` | Redo |
 | `w` | Write (shows the changes first) |
+| `R` | Read the file again from disk (asks first if there are changes). The cursor stays on its line; undo is emptied |
 | `?` | Help |
 | `q` | Quit (asks if there are changes). In a popup that filters as you type, `q` is a letter and `Esc` closes |
 | `Ctrl-L` | Draw the screen again |

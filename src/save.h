@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ss_edit {
@@ -83,7 +84,7 @@ public:
     /// Takes the resource goal another save tells for this save's cluster, for a file that does not hold it.
     void borrow_goal(const save_file& other) {
         if (other.hyperspeed() == hyperspeed() && other.cluster() == cluster())
-            borrowed_goal_ = other.goal();
+            borrowed_goal_ = {cluster(), other.goal()};
     }
 
     virtual int cluster() const = 0;
@@ -100,7 +101,7 @@ public:
     virtual result<void> restore(const std::string& bytes) = 0;
 
 protected:
-    std::optional<int> borrowed_goal_;
+    std::optional<std::pair<int, int>> borrowed_goal_; ///< the cluster it is of, and the goal
 };
 
 /// Writes `save` over `path`: the file as it was is copied aside first (the copy's path is returned), and the new one

@@ -147,7 +147,9 @@ public:
         // (The file keeps the first three entries; the later game's other two are the program's own.)
         if (c >= 0 && c < 3)
             return u16(at_[F::triple] + 2u * c);
-        return hyperspeed() ? borrowed_goal_.value_or(save_file::goal()) : 10;
+        if (borrowed_goal_ && borrowed_goal_->first == c)
+            return borrowed_goal_->second;
+        return hyperspeed() ? save_file::goal() : 10;
     }
     int colony_flag() const override { return version_ == 3 ? u16(at_[F::unknown_g]) : -1; }
     void set_colony_flag(int v) override {
