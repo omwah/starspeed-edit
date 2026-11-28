@@ -40,7 +40,7 @@ editor::editor(std::unique_ptr<save_file> save, std::filesystem::path path, name
     if (const auto trouble = problems(*save_); !trouble.empty())
         say("Note: " + trouble.front(), role::warn);
     else if (!names_.from_game)
-        say("Game files not found, so names are generic. Set STARSPEED_DATA_LS / _HS or use --data.", role::warn);
+        say("Names are generic. Use --names-from with a port save, or --data with the game files.", role::warn);
 }
 
 void editor::read_disk() {

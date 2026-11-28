@@ -203,6 +203,27 @@ names names::load(bool hyperspeed, const std::vector<fs::path>& dirs) {
     return fallback(hyperspeed);
 }
 
+names names::of(const save_file& save, const std::vector<fs::path>& dirs, const save_file* other) {
+    if (other && other->hyperspeed() != save.hyperspeed())
+        other = nullptr;
+    for (const save_file* from : {&save, other}) {
+        if (!from)
+            continue;
+        const auto items = from->item_names(), races = from->race_names();
+        if (items.size() != 23 || races.empty())
+            continue;
+        names out;
+        for (const auto& s : items)
+            out.items.push_back(proper_case(s));
+        for (const auto& s : races)
+            out.races.push_back(proper_case(s));
+        out.from_game = true;
+        out.source = from == &save ? "the saved game" : "another saved game";
+        return out;
+    }
+    return load(save.hyperspeed(), dirs);
+}
+
 std::vector<fs::path> data_dirs(const std::vector<fs::path>& given) {
     auto out = given;
     for (const char* name : {"STARSPEED_DATA_LS", "STARSPEED_DATA_HS", "STARSPEED_DATA"})

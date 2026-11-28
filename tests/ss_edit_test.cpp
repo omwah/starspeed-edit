@@ -209,6 +209,12 @@ void try_save(const fs::path& original, const fs::path& dir) {
     CHECK(own.has_value(), context);
     if (!own)
         return;
+    // It names things without the game's files, as the game does.
+    const auto told = names::of(**own, {});
+    CHECK(told.from_game && told.items == n.items && told.races == n.races, context);
+    CHECK((*own)->goal() == save.goal(), context);
+    const auto borrowed = names::of(save, {}, own->get());
+    CHECK(borrowed.from_game && borrowed.items == n.items && borrowed.races == n.races, context);
     const auto in_sav = values(save, n), in_port = values(**own, n);
     for (const auto& [key, value] : in_sav) {
         // (The port keeps no colony flag, and counts no panel the file lit without a ramming.)

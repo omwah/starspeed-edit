@@ -23,6 +23,7 @@ constexpr const char* usage = R"(starspeed-edit: edit saved games of Lightspeed,
 
   --data DIR     a folder holding the game, for the names (also STARSPEED_DATA_LS, _HS)
   --saves DIR    the folder of saved games, in place of the port's (may be given more than once)
+  --names-from SAVE  a saved game of the port, to name things (and give the goal) for a .SAV of the same game
   --dry-run      say what would change and write nothing
   --color=256|8|none    the editor's colours (also SS_EDIT_COLOR; NO_COLOR is honoured)
   --theme=dark|light    for the terminal's background (also SS_EDIT_THEME)
@@ -56,6 +57,7 @@ int main(int argc, char** argv) {
     std::vector<std::string> args;
     std::vector<fs::path> data, saves;
     std::string race;
+    fs::path names_from;
     bool dry = false;
     ui::look_options look;
     for (const auto& [variable, name] : {std::pair{"SS_EDIT_COLOR", "color"}, std::pair{"SS_EDIT_THEME", "theme"}})
@@ -65,7 +67,7 @@ int main(int argc, char** argv) {
         look.ascii = true;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
-        if ((a == "--data" || a == "--saves" || a == "--race") && i + 1 >= argc)
+        if ((a == "--data" || a == "--saves" || a == "--race" || a == "--names-from") && i + 1 >= argc)
             return fail_with(a + " needs a value", 2);
         if (a == "--data")
             data.emplace_back(argv[++i]);
@@ -73,6 +75,8 @@ int main(int argc, char** argv) {
             saves.emplace_back(argv[++i]);
         else if (a == "--race")
             race = argv[++i];
+        else if (a == "--names-from")
+            names_from = argv[++i];
         else if (a == "--dry-run")
             dry = true;
         else if (a == "--ascii")
@@ -90,6 +94,17 @@ int main(int argc, char** argv) {
     }
     data = data_dirs(data);
     const std::string command = args.empty() ? "" : args[0];
+    std::unique_ptr<save_file> other_game;
+    if (!names_from.empty()) {
+        auto opened_names = save_file::open(names_from);
+        if (!opened_names)
+            return fail_with(names_from.string() + ": " + opened_names.error().message, 4);
+        other_game = std::move(*opened_names);
+        if (other_game->item_names().empty() || other_game->race_names().empty())
+            return fail_with(names_from.string() +
+                                 ": holds no names (it must be a save the port has written since it began to keep them)",
+                             4);
+    }
 
     if (command == "list") {
         for (const auto& f : find_saves(saves, data))
@@ -106,7 +121,7 @@ int main(int argc, char** argv) {
     if (!known) {
         if (args.size() > 1)
             return fail_with("unknown command " + command, 2);
-        return run_tui(command, data, saves, look);
+        return run_tui(command, data, saves, look, other_game.get());
     }
     if (args.size() < 2)
         return fail_with(command + " needs a file", 2);
@@ -118,7 +133,12 @@ int main(int argc, char** argv) {
     if (!opened)
         return fail_with(path.string() + ": " + opened.error().message, 4);
     save_file& save = **opened;
-    const auto n = names::load(save.hyperspeed(), data);
+    if (other_game) {
+        if (other_game->hyperspeed() != save.hyperspeed())
+            return fail_with(names_from.string() + " is a save of the other game", 4);
+        save.borrow_goal(*other_game);
+    }
+    const auto n = names::of(save, data, other_game.get());
 
     if (command == "show") {
         std::string section, group;

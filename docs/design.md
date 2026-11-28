@@ -370,8 +370,11 @@ The goal is how many of each resource the expedition asks for:
 
 - in a `.SAV`, entry number "cluster index" (block 41) of block 15, which holds 0, 5 and 10. HS asks 9 in
   cluster 3 and 4 in cluster 4 (the program's own entries, not in the file);
-- in a port save, 5 in cluster 1 and 10 in cluster 2; HS asks 9 (plus `goal.raise`) in cluster 3 and 4 in
-  cluster 4.
+- in a port save, `about.resource_goal`, which the port writes. An older port save is worked out: 5 in cluster 1
+  and 10 in cluster 2 (HS adds `goal.raise` there); HS asks 9 in cluster 3 and 4 in cluster 4.
+
+A port save also holds `about.item_names` (23, by item number) and `about.race_names` (from race 2), which the
+editor uses in place of the game files.
 
 A port save also has `mining_hold.stock[5]`, the port's own tally of what has been mined. It is not the hold, and
 the editor leaves it alone.

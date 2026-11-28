@@ -65,9 +65,7 @@ given. It is a convenience and nothing depends on it:
 - it takes the `starspeed` checkout from the variable `STARSPEED_DIR`, otherwise `../starspeed`;
 - it uses the libraries in that checkout's `build/linux-debug/_deps` when they are there;
 - it builds into `build/` on every run (which takes no time when nothing has changed), keeps the output in
-  `build/last-build.log` and shows it only when the build fails;
-- when neither `STARSPEED_DATA_LS` nor `STARSPEED_DATA_HS` is set and a `starspeed-oracle` checkout is beside
-  this folder, it sets both from that checkout's `tools/oracle.env`.
+  `build/last-build.log` and shows it only when the build fails.
 
 ## Starting
 
@@ -86,8 +84,13 @@ are listed, newest first.
 
 ## Names
 
-Components, resources and races are named from your game files. Tell the editor where the games are in one of
-these ways:
+A saved game of the port carries the names of components, resources and races, and the resource goal of its
+cluster, so the editor needs nothing else for it. A `.SAV`, or a port save made before the port wrote them (load it
+and save it again), does not. For those, either name a port save of the same game:
+
+    build/ss-edit --names-from ~/.local/share/starspeed/mygame.json OLD.SAV
+
+or tell the editor where your game files are, in one of these ways:
 
 - `--data DIR`, which may be given more than once:
 
@@ -99,10 +102,13 @@ these ways:
       export STARSPEED_DATA_LS=/path/to/Lightspeed
       export STARSPEED_DATA_HS=/path/to/Hyperspeed
 
+The resource goal is taken from the `--names-from` save too, where the `.SAV` does not hold it and both are in the
+same cluster.
+
 Each folder is the one that holds a game's program files. Folders given with `--data` are tried first, and the
 first folder that holds the game of the save is used.
 
-Without the game files the names are generic: `Burner Tier 3` for `Fast Burner`, `Race 5` for `Fel`. The
+Without names from either, they are generic: `Burner Tier 3` for `Fast Burner`, `Race 5` for `Fel`. The
 command-line keys are made from the names, so they change too: `spare.burner-tier-3`, `race.race-5.standing`.
 `build/ss-edit show FILE` lists the keys as they are for you. Star systems are named in the save itself.
 

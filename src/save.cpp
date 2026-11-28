@@ -147,7 +147,7 @@ public:
         // (The file keeps the first three entries; the later game's other two are the program's own.)
         if (c >= 0 && c < 3)
             return u16(at_[F::triple] + 2u * c);
-        return hyperspeed() ? save_file::goal() : 10;
+        return hyperspeed() ? borrowed_goal_.value_or(save_file::goal()) : 10;
     }
     int colony_flag() const override { return version_ == 3 ? u16(at_[F::unknown_g]) : -1; }
     void set_colony_flag(int v) override {
@@ -357,10 +357,15 @@ public:
     }
 
     int cluster() const override { return doc_.value("cluster", 1); }
-    int goal() const override { // (the third cluster's goal can be raised in play)
-        const int raise = hyperspeed_ && cluster() == 3 ? static_cast<int>(variable("goal.raise", 0)) : 0;
+    int goal() const override {
+        if (const auto about = doc_.find("about"); about != doc_.end() && about->contains("resource_goal"))
+            return about->at("resource_goal").get<int>();
+        // (A save made before the port wrote it. The later game's second cluster can raise its goal in play.)
+        const int raise = hyperspeed_ && cluster() == 2 ? static_cast<int>(variable("goal.raise", 0)) : 0;
         return save_file::goal() + raise;
     }
+    std::vector<std::string> item_names() const override { return about_names("item_names"); }
+    std::vector<std::string> race_names() const override { return about_names("race_names"); }
     bool congratulated() const override { return variable("status.congratulated", 0) != 0; }
     void set_congratulated(bool v) override { set_variable("status.congratulated", v ? 1 : 0); }
 
@@ -371,6 +376,13 @@ public:
     static constexpr std::array<std::size_t, 18> cells_{0, 1, 12, 23, 2, 3, 14, 4, 15, 5, 6, 7, 8, 19, 30, 9, 20, 10};
 
 private:
+    std::vector<std::string> about_names(const char* key) const {
+        std::vector<std::string> out;
+        if (const auto about = doc_.find("about"); about != doc_.end() && about->contains(key))
+            for (const auto& name : about->at(key))
+                out.push_back(name.is_string() ? name.get<std::string>() : std::string());
+        return out;
+    }
     json& player() { return doc_["entities"][player_]; }
     json& system(int i) { return doc_["entities"][order_[i]]; }
     const json& info(int i) const { return doc_["entities"][order_[i]]["star_system_info"]; }

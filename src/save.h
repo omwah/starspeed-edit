@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -75,6 +76,16 @@ public:
     virtual int race_byte(int race, int offset) const = 0;
     virtual void set_race_byte(int race, int offset, int value) = 0;
 
+    /// The names the file itself gives (the port writes them): items by number, races from race 2. Empty if none.
+    virtual std::vector<std::string> item_names() const { return {}; }
+    virtual std::vector<std::string> race_names() const { return {}; }
+
+    /// Takes the resource goal another save tells for this save's cluster, for a file that does not hold it.
+    void borrow_goal(const save_file& other) {
+        if (other.hyperspeed() == hyperspeed() && other.cluster() == cluster())
+            borrowed_goal_ = other.goal();
+    }
+
     virtual int cluster() const = 0;
     /// How many of each resource the expedition asks for.
     virtual int goal() const;
@@ -87,6 +98,9 @@ public:
     /// The whole file as it would be written now; `restore` takes such a text back (undo).
     virtual std::string bytes() const = 0;
     virtual result<void> restore(const std::string& bytes) = 0;
+
+protected:
+    std::optional<int> borrowed_goal_;
 };
 
 /// Writes `save` over `path`: the file as it was is copied aside first (the copy's path is returned), and the new one

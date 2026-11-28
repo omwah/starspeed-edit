@@ -14,13 +14,17 @@ struct names {
     std::vector<std::string> items;  ///< 17 components, data casings, fuel, 4 resources
     std::vector<std::string> races;  ///< from race 2
     bool from_game = false;
-    std::string source;              ///< the folder they came from
+    std::string source;              ///< the folder or file they came from
     std::string race(int r) const;
     /// The component of a spare row and column.
     std::string item(int row, int column) const;
     static names fallback(bool hyperspeed);
     /// The names of the first of `dirs` that holds the game wanted, else the fallback.
     static names load(bool hyperspeed, const std::vector<std::filesystem::path>& dirs);
+    /// The names the saved game gives, otherwise those of `other` (a save of the same game), otherwise those `load`
+    /// finds.
+    static names of(const save_file& save, const std::vector<std::filesystem::path>& dirs,
+                    const save_file* other = nullptr);
 };
 
 /// The folders given, then those the environment names (STARSPEED_DATA_LS, STARSPEED_DATA_HS, STARSPEED_DATA).

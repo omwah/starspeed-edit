@@ -21,7 +21,7 @@ template <class Screen> void show(ui::terminal& term, Screen& screen) {
 } // namespace
 
 int run_tui(std::filesystem::path file, const std::vector<std::filesystem::path>& data,
-            const std::vector<std::filesystem::path>& save_dirs, const ui::look_options& look) {
+            const std::vector<std::filesystem::path>& save_dirs, const ui::look_options& look, const save_file* other) {
     std::vector<found_save> found;
     if (file.empty()) {
         found = find_saves(save_dirs, data);
@@ -43,7 +43,9 @@ int run_tui(std::filesystem::path file, const std::vector<std::filesystem::path>
         if (auto save = save_file::open(file); !save) {
             error = file.string() + ": " + save.error().message;
         } else {
-            auto n = names::load((*save)->hyperspeed(), data);
+            if (other)
+                (*save)->borrow_goal(*other);
+            auto n = names::of(**save, data, other);
             ui::editor editor(std::move(*save), file, std::move(n), term.look());
             show(term, editor);
         }
