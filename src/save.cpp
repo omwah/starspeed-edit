@@ -144,7 +144,10 @@ public:
     int cluster() const override { return u16(at_[F::last_system_state]); }
     int goal() const override {
         const int c = cluster();
-        return c >= 0 && c < 3 ? u16(at_[F::triple] + 2u * c) : 10;
+        // (The file keeps the first three entries; the later game's other two are the program's own.)
+        if (c >= 0 && c < 3)
+            return u16(at_[F::triple] + 2u * c);
+        return hyperspeed() ? save_file::goal() : 10;
     }
     int colony_flag() const override { return version_ == 3 ? u16(at_[F::unknown_g]) : -1; }
     void set_colony_flag(int v) override {
@@ -354,6 +357,10 @@ public:
     }
 
     int cluster() const override { return doc_.value("cluster", 1); }
+    int goal() const override { // (the third cluster's goal can be raised in play)
+        const int raise = hyperspeed_ && cluster() == 3 ? static_cast<int>(variable("goal.raise", 0)) : 0;
+        return save_file::goal() + raise;
+    }
     bool congratulated() const override { return variable("status.congratulated", 0) != 0; }
     void set_congratulated(bool v) override { set_variable("status.congratulated", v ? 1 : 0); }
 
@@ -385,8 +392,10 @@ private:
 } // namespace
 
 int save_file::goal() const {
-    // (Five of each in the first cluster, ten in those after: what a .SAV says for itself.)
+    // Five of each in the first cluster and ten in the second; the later game's third and fourth ask nine and four.
     const int c = cluster();
+    if (hyperspeed() && (c == 3 || c == 4))
+        return c == 3 ? 9 : 4;
     return c <= 0 ? 0 : c == 1 ? 5 : 10;
 }
 

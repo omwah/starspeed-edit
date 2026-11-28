@@ -368,9 +368,10 @@ A spare is a field with the key `spare.<name>`, for example `spare.fast-burner`.
 
 The goal is how many of each resource the expedition asks for:
 
-- in a `.SAV`, entry number "cluster index" (block 41) of block 15, which holds 0, 5 and 10. For a cluster index
-  beyond the three entries the editor takes 10;
-- in a port save, 5 in cluster 1 and 10 in a later one.
+- in a `.SAV`, entry number "cluster index" (block 41) of block 15, which holds 0, 5 and 10. HS asks 9 in
+  cluster 3 and 4 in cluster 4 (the program's own entries, not in the file);
+- in a port save, 5 in cluster 1 and 10 in cluster 2; HS asks 9 (plus `goal.raise`) in cluster 3 and 4 in
+  cluster 4.
 
 A port save also has `mining_hold.stock[5]`, the port's own tally of what has been mined. It is not the hold, and
 the editor leaves it alone.
@@ -740,11 +741,7 @@ It also draws the list of saved games at the three sizes and opens one from it.
    has not been played through.
 6. **Standings.** Only the Fel's conversation was read for what a standing does (§3.6). The editor accepts a
    standing of 0, though the game keeps standings between 1 and 24.
-7. **The resource goal in a port save.** The editor takes 5 in cluster 1 and 10 later. The port's HS takes its
-   goal from the game's data and can raise it during play, so the goal the editor shows for an HS port save may
-   be lower than the game's.
-8. **The fourth cluster of HS** (cluster index 3). Block 15 has only three entries. The editor takes 10 there;
-   what the game does is not known.
+7. **The resource goal of a LS cluster beyond the second.** There is none; the editor takes 10 as before.
 9. **Broken panels in a port save.** Besides `ship.flash`, the port keeps a count of the panels broken in a
    variable of its own (`panels_broken`), which one conversation reads. Mending the panels in the editor clears
    `ship.flash` and leaves that count as it is.
