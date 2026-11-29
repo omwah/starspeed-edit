@@ -42,6 +42,33 @@ constexpr std::array<std::size_t, 18> item_cells{0, 1, 12, 23, 2, 3, 14, 4, 15, 
 
 const std::vector<choice> no_yes{{0, "No"}, {1, "Yes"}};
 
+constexpr std::array<const char*, 4> planet_names{"Terrestrial", "Asteroid Belt", "Jovian", "Extra Star"};
+constexpr std::array<const char*, 4> temperature_names{"Too Hot", "Just Right", "Cold", "Too Cold"};
+constexpr std::array<const char*, 4> atmosphere_names{"Poison", "Oxygen", "Thin", "None"};
+// What a new terrestrial planet is given: just right, and thin.
+constexpr std::uint8_t new_temperature = 1, new_atmosphere = 2;
+// The last body: the games' saves can hold a planet there, but the port's chart goes no further than the tenth.
+constexpr int unreached_body = deposits_per_system - 1;
+
+std::vector<choice> four(const std::array<const char*, 4>& names) {
+    std::vector<choice> out;
+    for (int i = 0; i < 4; ++i)
+        out.push_back({i, names[static_cast<std::size_t>(i)]});
+    return out;
+}
+
+// Changes a body's planet, keeping to what the games' own saves show: only a terrestrial planet has a temperature,
+// an atmosphere and a deposit.
+void set_planet(save_file& save, int i, int k, std::uint8_t kind) {
+    if (save.state(i, state_planet + k) == kind)
+        return;
+    save.set_state(i, state_planet + k, kind);
+    save.set_state(i, state_temperature + k, kind == terrestrial ? new_temperature : no_planet);
+    save.set_state(i, state_atmosphere + k, kind == terrestrial ? new_atmosphere : no_planet);
+    if (kind != terrestrial)
+        save.set_deposit(i, k, no_deposit);
+}
+
 std::string lower(std::string s) {
     for (auto& c : s)
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -101,33 +128,33 @@ std::vector<std::string> system_titles(const save_file& save) {
     return out;
 }
 
-int race_count(const save_file& save) { return save.hyperspeed() ? 29 : 17; }
+int species_count(const save_file& save) { return save.hyperspeed() ? 29 : 17; }
 
-race_state state_of(const save_file& save, const names& n, int race) {
+species_state state_of(const save_file& save, const names& n, int species) {
     bool held = false;
     for (int i = 0; i < save.systems(); ++i)
-        if (save.system_race(i) == race) {
+        if (save.system_species(i) == species) {
             if (!save.system_taken(i))
-                return race_state::alive;
+                return species_state::alive;
             held = true;
         }
-    // (A race can lose its last system without trace: only the program's table then says it lived here.)
+    // (A species can lose its last system without trace: only the program's table then says it lived here.)
     const int clusters = save.hyperspeed() ? 5 : 3, cluster = save.cluster();
-    const auto at = static_cast<std::size_t>((race - 2) * clusters + cluster);
+    const auto at = static_cast<std::size_t>((species - 2) * clusters + cluster);
     const bool listed = cluster >= 0 && cluster < clusters && at < n.tables.presence.size();
     if (held || (listed && n.tables.presence[at] != 0))
-        return race_state::destroyed;
-    return listed ? race_state::elsewhere : race_state::unknown;
+        return species_state::destroyed;
+    return listed ? species_state::elsewhere : species_state::unknown;
 }
 
-bool race_here(const save_file& save, const names& n, int race) {
-    const auto state = state_of(save, n, race);
-    return state == race_state::alive || state == race_state::destroyed;
+bool species_here(const save_file& save, const names& n, int species) {
+    const auto state = state_of(save, n, species);
+    return state == species_state::alive || state == species_state::destroyed;
 }
 
-trade_offer trade_of(const save_file& save, const names& n, int race) {
-    auto row = save.prices(race);
-    const auto i = static_cast<std::size_t>(race - 2);
+trade_offer trade_of(const save_file& save, const names& n, int species) {
+    auto row = save.prices(species);
+    const auto i = static_cast<std::size_t>(species - 2);
     if (!row && i < n.tables.prices.size())
         row = n.tables.prices[i];
     trade_offer out;
@@ -165,13 +192,13 @@ std::string slug(const std::string& text) {
     return out;
 }
 
-std::string names::race(int r) const {
+std::string names::species_name(int r) const {
     if (r == 0)
         return "No One";
     if (r == 1)
         return "Human";
     const auto i = static_cast<std::size_t>(r - 2);
-    return i < races.size() ? races[i] : "Species " + std::to_string(r);
+    return i < species_list.size() ? species_list[i] : "Species " + std::to_string(r);
 }
 
 std::string names::item(int row, int column) const {
@@ -192,7 +219,7 @@ names names::fallback(bool hyperspeed) {
     for (const char* extra : {"Fuel", "Radioactive", "Water", "Organic", "Metal"})
         out.items.emplace_back(extra);
     for (int r = 2; r < (hyperspeed ? 31 : 19); ++r)
-        out.races.push_back("Species " + std::to_string(r));
+        out.species_list.push_back("Species " + std::to_string(r));
     return out;
 }
 
@@ -222,9 +249,9 @@ names names::load(bool hyperspeed, const std::vector<fs::path>& dirs) {
             if (const auto* s = content->strings.find("item.name." + std::to_string(i)))
                 out.items.push_back(proper_case(*s));
         for (int i = 0; i < (hyperspeed ? 29 : 17); ++i)
-            if (const auto* s = content->strings.find("race.name." + std::to_string(i)))
-                out.races.push_back(proper_case(*s));
-        if (out.items.size() != 23 || out.races.empty())
+            if (const auto* s = content->strings.find("species.name." + std::to_string(i)))
+                out.species_list.push_back(proper_case(*s));
+        if (out.items.size() != 23 || out.species_list.empty())
             continue;
         if (const auto it = content->blobs.find("ending.presence");
             it != content->blobs.end() && !it->second.empty())
@@ -251,14 +278,14 @@ names names::of(const save_file& save, const std::vector<fs::path>& dirs, const 
     for (const save_file* from : {&save, other}) {
         if (!from)
             continue;
-        const auto items = from->item_names(), races = from->race_names();
-        if (items.size() != 23 || races.empty())
+        const auto items = from->item_names(), species = from->species_names();
+        if (items.size() != 23 || species.empty())
             continue;
         names out;
         for (const auto& s : items)
             out.items.push_back(proper_case(s));
-        for (const auto& s : races)
-            out.races.push_back(proper_case(s));
+        for (const auto& s : species)
+            out.species_list.push_back(proper_case(s));
         out.from_game = true;
         out.source = from == &save ? "the saved game" : "another saved game";
         out.tables = load(save.hyperspeed(), dirs).tables;
@@ -282,7 +309,32 @@ std::vector<fs::path> data_dirs(const std::vector<fs::path>& given) {
     return out;
 }
 
+std::string planet_name(int kind) {
+    return kind >= 0 && kind < 4 ? planet_names[static_cast<std::size_t>(kind)] : "No Planet";
+}
+std::string temperature_name(int t) {
+    return t >= 0 && t < 4 ? temperature_names[static_cast<std::size_t>(t)] : "-";
+}
+std::string atmosphere_name(int a) { return a >= 0 && a < 4 ? atmosphere_names[static_cast<std::size_t>(a)] : "-"; }
+
+void refresh_fields(std::vector<field>& fields) {
+    for (auto& f : fields)
+        if (f.refresh)
+            f.refresh(f);
+}
+
+std::string field::why_not(int value) const {
+    if (value == get())
+        return {};
+    if (closed)
+        if (auto why = closed(); !why.empty())
+            return why;
+    return refuses ? refuses(value) : std::string();
+}
+
 std::string field::show(int value) const {
+    if (closed && !closed().empty())
+        return "-";
     for (const auto& c : choices)
         if (c.value == value)
             return c.name;
@@ -450,48 +502,112 @@ std::vector<field> fields_of(save_file& save, const names& n) {
         .kind = field_kind::place;
     for (int i = 0; i < save.systems(); ++i) {
         const auto title = titles[static_cast<std::size_t>(i)];
-        const auto owner = n.race(save.system_race(i));
+        const auto owner = n.species_name(save.system_species(i));
         const auto key = "system." + slug(title);
         auto& surveyed = pick("Systems", title, key + ".surveyed", "Surveyed", no_yes,
                               [s, i] { return int{s->surveyed(i)}; }, [s, i](int v) { s->set_surveyed(i, v != 0); });
         surveyed.kind = field_kind::yes_no, surveyed.where.star = i, surveyed.tag = owner;
         for (int k = 0; k < deposits_per_system; ++k) {
-            const auto d = save.deposit(i, k);
-            const int type = d & 0x0f;
-            if (d == no_deposit || type > colony_site)
-                continue;
-            const bool site = type == colony_site;
-            auto& f = pick("Systems", title, key + ".deposit." + std::to_string(k + 1),
-                           "Body " + std::to_string(k + 1) + ": " +
-                               (site ? std::string("Colony Site") : n.items[static_cast<std::size_t>(19 + type)]),
-                           {{type, site ? "No Colony" : "Not Mined"},
-                            {type | mined_bit, site ? "Colony Founded" : "Mined"}},
-                           [s, i, k] { return int{s->deposit(i, k)}; },
-                           [s, i, k](int v) { s->set_deposit(i, k, static_cast<std::uint8_t>(v)); });
-            f.kind = field_kind::deposit, f.tag = owner;
-            f.where.star = i, f.where.body = k, f.where.resource = type;
+            const auto body = "Body " + std::to_string(k + 1) + " ";
+            const auto number = std::to_string(k + 1);
+            const auto about = [&](body_part part, field_kind kind) -> field& {
+                auto& f = out.back();
+                f.tag = owner, f.kind = kind, f.where.star = i, f.where.body = k, f.where.part = part;
+                return f;
+            };
+            const auto planet = [s, i, k] { return int{s->state(i, state_planet + k)}; };
+
+            std::vector<choice> kinds{{no_planet, "No Planet"}};
+            for (const auto& c : four(planet_names))
+                kinds.push_back(c);
+            pick("Systems", title, key + ".planet." + number, body + "Planet", kinds, planet,
+                 [s, i, k](int v) { set_planet(*s, i, k, static_cast<std::uint8_t>(v)); });
+            auto& p = about(body_part::planet, field_kind::choice);
+            p.idle = [planet] { return planet() == no_planet; };
+            // (A planet the file had there may come and go; a new one would be out of the chart's reach.)
+            const bool had = planet() != no_planet;
+            if (k == unreached_body && !had)
+                p.refuses = [](int) { return std::string("The chart goes no further than body 10"); };
+
+            for (const bool temperature : {true, false}) {
+                const int at = (temperature ? state_temperature : state_atmosphere) + k;
+                pick("Systems", title, key + ".planet." + number + (temperature ? ".temperature" : ".atmosphere"),
+                     body + (temperature ? "Temperature" : "Atmosphere"),
+                     four(temperature ? temperature_names : atmosphere_names), [s, i, at] { return int{s->state(i, at)}; },
+                     [s, i, at](int v) { s->set_state(i, at, static_cast<std::uint8_t>(v)); });
+                auto& f = about(temperature ? body_part::temperature : body_part::atmosphere, field_kind::choice);
+                f.closed = [planet] {
+                    return std::string(planet() == terrestrial ? "" : "Only a terrestrial planet has one");
+                };
+                f.idle = [planet] { return planet() != terrestrial; };
+            }
+
+            std::vector<choice> types{{no_deposit, "Nothing"}};
+            for (int r = 0; r < resource_count; ++r)
+                types.push_back({r, n.items[static_cast<std::size_t>(19 + r)]});
+            types.push_back({colony_site, "Colony Site"});
+            if (const int d = save.deposit(i, k); d != no_deposit && (d & 0x0f) > colony_site)
+                types.push_back({d & 0x0f, "Type " + std::to_string(d & 0x0f)});
+            const auto type = [s, i, k] {
+                const int d = s->deposit(i, k);
+                return d == no_deposit ? int{no_deposit} : d & 0x0f;
+            };
+            pick("Systems", title, key + ".deposit." + number + ".type", body + "Deposit", types, type,
+                 [s, i, k, type](int v) {
+                     // (A deposit changed is a new one, not yet mined.)
+                     if (v != type())
+                         s->set_deposit(i, k, static_cast<std::uint8_t>(v));
+                 });
+            auto& d = about(body_part::deposit, field_kind::choice);
+            d.closed = [planet, type] {
+                return std::string(planet() == terrestrial || type() != no_deposit
+                                       ? ""
+                                       : "Only a terrestrial planet holds a deposit");
+            };
+            d.idle = [type] { return type() == no_deposit; };
+            if (k == unreached_body && type() == no_deposit)
+                d.refuses = [](int) { return std::string("The chart goes no further than body 10"); };
+
+            pick("Systems", title, key + ".deposit." + number, body + "Mining", {{0, "Not Mined"}, {1, "Mined"}},
+                 [s, i, k] {
+                     const int value = s->deposit(i, k);
+                     return value != no_deposit && (value & mined_bit) != 0 ? 1 : 0;
+                 },
+                 [s, i, k](int v) {
+                     const int value = s->deposit(i, k);
+                     if (value != no_deposit)
+                         s->set_deposit(i, k, static_cast<std::uint8_t>(v ? value | mined_bit : value & ~mined_bit));
+                 });
+            auto& m = about(body_part::mining, field_kind::deposit);
+            m.closed = [type] { return std::string(type() == no_deposit ? "There is no deposit there" : ""); };
+            m.idle = [type] { return type() == no_deposit; };
+            m.refresh = [type, body](field& f) {
+                const bool site = type() == colony_site;
+                f.label = body + (site ? "Colony" : "Mining");
+                f.choices = {{0, site ? "No Colony" : "Not Mined"}, {1, site ? "Colony Founded" : "Mined"}};
+            };
         }
     }
 
-    // The races, those of this cluster first.
+    // The species, those of this cluster first.
     for (const bool wanted : {true, false})
-        for (int r = 2; r < 2 + race_count(save); ++r) {
-            if (race_here(save, n, r) != wanted)
+        for (int r = 2; r < 2 + species_count(save); ++r) {
+            if (species_here(save, n, r) != wanted)
                 continue;
-            const auto name = n.race(r);
+            const auto name = n.species_name(r);
             const auto key = "species." + slug(name);
             const auto about = [&](int aspect, field_kind kind) {
                 out.back().tag = wanted ? "In This Cluster" : "";
-                out.back().kind = kind, out.back().where.race = r, out.back().where.aspect = aspect;
+                out.back().kind = kind, out.back().where.species = r, out.back().where.aspect = aspect;
             };
-            pick("Species", name, key + ".met", "Met", no_yes, [s, r] { return s->race_byte(r, 10) != 0 ? 1 : 0; },
-                 [s, r](int v) { s->set_race_byte(r, 10, v); });
+            pick("Species", name, key + ".met", "Met", no_yes, [s, r] { return s->species_byte(r, 10) != 0 ? 1 : 0; },
+                 [s, r](int v) { s->set_species_byte(r, 10, v); });
             about(0, field_kind::yes_no);
             pick("Species", name, key + ".treaty", "Treaty Signed", no_yes,
-                 [s, r] { return s->race_byte(r, 8) != 0 ? 1 : 0; }, [s, r](int v) { s->set_race_byte(r, 8, v); });
+                 [s, r] { return s->species_byte(r, 8) != 0 ? 1 : 0; }, [s, r](int v) { s->set_species_byte(r, 8, v); });
             about(1, field_kind::yes_no);
-            number("Species", name, key + ".standing", "Standing", 24, 12, [s, r] { return s->race_byte(r, 1); },
-                   [s, r](int v) { s->set_race_byte(r, 1, v); }, "Each species judges it differently");
+            number("Species", name, key + ".standing", "Standing", 24, 12, [s, r] { return s->species_byte(r, 1); },
+                   [s, r](int v) { s->set_species_byte(r, 1, v); }, "Each species judges it differently");
             out.back().scale = 24;
             about(2, field_kind::number);
             field state;
@@ -524,6 +640,7 @@ std::vector<field> fields_of(save_file& save, const names& n) {
     status.key = "colonies", status.label = "Colonies", status.scale = 0, status.get = [s] { return colony_count(*s); };
     status.note = [] { return std::string("Founded on a colony site"); };
     out.push_back(status);
+    refresh_fields(out);
     return out;
 }
 
@@ -542,7 +659,7 @@ const std::vector<preset>& presets() {
     return list;
 }
 
-result<std::vector<std::string>> apply_preset(save_file& save, const names& n, const std::string& id, int race) {
+result<std::vector<std::string>> apply_preset(save_file& save, const names& n, const std::string& id, int species) {
     std::vector<std::string> said;
     const auto at_least = [&](supply what, int value) { save.set(what, std::max(save.get(what), value)); };
     const auto supplies = [&] {
@@ -592,12 +709,12 @@ result<std::vector<std::string>> apply_preset(save_file& save, const names& n, c
         for (int i = 0; i < save.systems(); ++i)
             save.set_surveyed(i, true);
     } else if (id == "friend") {
-        if (race < 2 || race >= 2 + race_count(save))
+        if (species < 2 || species >= 2 + species_count(save))
             return fail(errc::invalid, "which species?");
-        save.set_race_byte(race, 10, 1);
-        save.set_race_byte(race, 8, 1);
-        save.set_race_byte(race, 1, 12);
-        said.push_back(n.race(race) + ": met, treaty signed, standing 12.");
+        save.set_species_byte(species, 10, 1);
+        save.set_species_byte(species, 8, 1);
+        save.set_species_byte(species, 1, 12);
+        said.push_back(n.species_name(species) + ": met, treaty signed, standing 12.");
         said.push_back("Whether it offers trade is decided by its own talk, which may ask for more.");
     } else if (id == "ending") {
         for (int r = 0; r < resource_count; ++r)
@@ -631,9 +748,9 @@ result<std::vector<std::string>> apply_preset(save_file& save, const names& n, c
     return said;
 }
 
-std::optional<int> race_named(const save_file& save, const names& n, const std::string& text) {
-    for (int r = 2; r < 2 + race_count(save); ++r)
-        if (slug(n.race(r)) == slug(text) || std::to_string(r) == text)
+std::optional<int> species_named(const save_file& save, const names& n, const std::string& text) {
+    for (int r = 2; r < 2 + species_count(save); ++r)
+        if (slug(n.species_name(r)) == slug(text) || std::to_string(r) == text)
             return r;
     return std::nullopt;
 }

@@ -22,7 +22,7 @@ target_link_libraries(ss_edit_core PUBLIC starspeed::formats starspeed::save sta
 
 # The screens, drawn to a grid of cells; no ncurses, so they can be tested without a terminal.
 add_library(ss_edit_ui STATIC src/ui/surface.cpp src/ui/theme.cpp src/ui/view.cpp src/ui/view_supplies.cpp
-  src/ui/view_engine.cpp src/ui/view_spares.cpp src/ui/view_systems.cpp src/ui/view_races.cpp
+  src/ui/view_engine.cpp src/ui/view_spares.cpp src/ui/view_systems.cpp src/ui/view_species.cpp
   src/ui/view_expedition.cpp src/ui/popups.cpp src/ui/editor.cpp src/ui/picker.cpp)
 target_include_directories(ss_edit_ui PUBLIC src/ui)
 target_link_libraries(ss_edit_ui PUBLIC ss_edit_core)

@@ -222,6 +222,61 @@ void read_again(const fs::path& original, const fs::path& dir) {
     draw_at(e, look, context);
 }
 
+// Into a system, into a body, a planet changed and taken back; the list of bodies changes only the mining.
+void body_pages(const fs::path& original, const fs::path& dir) {
+    const auto context = original.string() + " bodies";
+    const auto file = dir / ("bodies" + original.extension().string());
+    fs::copy_file(original, file, fs::copy_options::overwrite_existing);
+    const ui::theme look{};
+    auto e = make(file, look);
+    auto& c = e.state();
+    const auto current = [&] { return e.screen(3).current(c); };
+    e.key('4'), e.key(key::right), e.key(key::down);
+    const auto* in_list = current();
+    CHECK(!in_list || in_list->where.part == body_part::mining, context);
+    e.key(key::enter);
+    auto* planet = current();
+    CHECK(planet && planet->where.part == body_part::planet && planet->where.body == 0, context);
+    if (!planet)
+        return;
+    const auto before = c.save.bytes();
+    e.key('0');
+    CHECK(planet->get() == no_planet, context);
+    e.key('+');
+    CHECK(planet->get() == terrestrial, context);
+    e.key(key::down), e.key(key::down), e.key(key::down), e.key('+'), e.key(key::down);
+    CHECK(current() && current()->where.part == body_part::mining, context);
+    e.key(' ');
+    draw_at(e, look, context);
+    e.key(key::left);
+    CHECK(current() && current()->where.part == body_part::mining, context);
+    draw_at(e, look, context);
+    for (int i = 0; i < 20; ++i)
+        e.key('u');
+    CHECK(c.save.bytes() == before, context);
+
+    // The Expedition's colony line goes to a colony site's body.
+    auto* first = c.by_key(e.screen(3).order(c).at(1));
+    CHECK(first && first->where.part == body_part::planet, context);
+    if (!first)
+        return;
+    const int star = first->where.star;
+    const auto stem = first->key.substr(0, first->key.find(".planet."));
+    c.set(*first, terrestrial);
+    c.set(*c.by_key(stem + ".deposit.1.type"), colony_site);
+    CHECK(c.save.deposit(star, 0) == colony_site, context);
+    e.key('6');
+    for (int i = 0; i < 10; ++i)
+        e.key(key::up);
+    for (int i = 0; i < 5; ++i)
+        e.key(key::down);
+    e.key(key::enter);
+    const auto* there = e.section() == 3 ? e.screen(3).current(c) : nullptr;
+    CHECK(there && there->where.part == body_part::mining &&
+              (c.save.deposit(there->where.star, there->where.body) & 0x0f) == colony_site,
+          context);
+}
+
 void random_keys(const fs::path& original, const fs::path& dir) {
     ui::theme look;
     const auto copy = dir / "RANDOM.SAV";
@@ -272,6 +327,7 @@ int main() {
             every_view(entry.path()); // (reads only: nothing here writes)
             change_undo_write(entry.path(), dir);
             read_again(entry.path(), dir);
+            body_pages(entry.path(), dir);
             random_keys(entry.path(), dir);
             found.push_back({entry.path(), "", false, true, "Cicisbeo Home", entry.last_write_time()});
             ++tried;

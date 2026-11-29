@@ -9,6 +9,8 @@
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "vfs/vfs.h"
 
+#include <nlohmann/json.hpp>
+
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -63,9 +65,9 @@ void apply(save_file& save, const names& n, const std::string& context) {
             }
         CHECK(found, context + " " + key);
     }
-    // A race, and a system.
-    save.set_race_byte(5, 1, 17);
-    save.set_race_byte(5, 8, 1);
+    // A species, and a system.
+    save.set_species_byte(5, 1, 17);
+    save.set_species_byte(5, 8, 1);
     save.set_surveyed(3, true);
     save.set_current_system(2);
 }
@@ -118,7 +120,7 @@ void check_names() {
     for (const bool hs : {false, true}) {
         const char* data = std::getenv(hs ? "STARSPEED_DATA_HS" : "STARSPEED_DATA_LS");
         const auto n = names::load(hs, data ? std::vector<fs::path>{data} : std::vector<fs::path>{});
-        for (const auto* list : {&n.items, &n.races})
+        for (const auto* list : {&n.items, &n.species_list})
             for (const auto& name : *list)
                 CHECK(proper_case(name) == name, name);
     }
@@ -134,15 +136,15 @@ bool same_trade(const trade_offer& a, const trade_offer& b) {
     return true;
 }
 
-// Two races lose every system, one keeping its name on them and one leaving no trace, and a price is changed: the port
+// Two species lose every system, one keeping its name on them and one leaving no trace, and a price is changed: the port
 // must agree on who is destroyed, and keep the price.
 void check_species(const std::string& original, const names& n, port& p, const fs::path& dir) {
     const std::string context = "species";
     auto first = save_file::parse(original);
     CHECK(first.has_value(), context);
     std::vector<int> living;
-    for (int r = 2; r < 2 + race_count(**first); ++r)
-        if (state_of(**first, n, r) == race_state::alive)
+    for (int r = 2; r < 2 + species_count(**first); ++r)
+        if (state_of(**first, n, r) == species_state::alive)
             living.push_back(r);
     CHECK(living.size() >= 2, context);
     if (living.size() < 2)
@@ -151,7 +153,7 @@ void check_species(const std::string& original, const names& n, port& p, const f
     std::string bytes = original;
     for (int i = 0; i < (*first)->systems(); ++i) {
         const auto record = 4 + 50u * static_cast<std::size_t>(i);
-        const int owner = (*first)->system_race(i);
+        const int owner = (*first)->system_species(i);
         if (owner == taken || owner == gone)
             bytes[record + 47] = 1;
         if (owner == gone)
@@ -168,14 +170,14 @@ void check_species(const std::string& original, const names& n, port& p, const f
 
     auto edited = save_file::parse(bytes);
     CHECK(edited.has_value(), context);
-    CHECK(state_of(**edited, n, taken) == race_state::destroyed, context);
-    CHECK(state_of(**edited, n, gone) == race_state::destroyed, context);
+    CHECK(state_of(**edited, n, taken) == species_state::destroyed, context);
+    CHECK(state_of(**edited, n, gone) == species_state::destroyed, context);
     CHECK((*edited)->prices(taken)->sells[18] == 77, context);
-    // Without the game's tables, a race gone without trace is not guessed at.
+    // Without the game's tables, a species gone without trace is not guessed at.
     auto bare = n;
     bare.tables = {};
-    CHECK(state_of(**edited, bare, taken) == race_state::destroyed, context);
-    CHECK(state_of(**edited, bare, gone) == race_state::unknown, context);
+    CHECK(state_of(**edited, bare, taken) == species_state::destroyed, context);
+    CHECK(state_of(**edited, bare, gone) == species_state::unknown, context);
 
     const auto copy = dir / "GONE.SAV", json = dir / "gone.json";
     spit(copy, bytes);
@@ -187,10 +189,10 @@ void check_species(const std::string& original, const names& n, port& p, const f
     CHECK(n.tables.presence == p.game->ending_presence(), context);
     CHECK((*own)->prices(taken).has_value() && (*own)->prices(taken)->sells[18] == 77, context);
     CHECK(!trade_of(**own, bare, gone).known, context);
-    for (int r = 2; r < 2 + race_count(**own); ++r) {
-        CHECK(state_of(**own, n, r) == state_of(**edited, n, r), context + " " + n.race(r));
+    for (int r = 2; r < 2 + species_count(**own); ++r) {
+        CHECK(state_of(**own, n, r) == state_of(**edited, n, r), context + " " + n.species_name(r));
         CHECK(trade_of(**own, n, r).known && same_trade(trade_of(**own, n, r), trade_of(**edited, n, r)),
-              context + " " + n.race(r));
+              context + " " + n.species_name(r));
     }
     // (Only the later game's account of how things stand is open to a test.)
     if ((*own)->hyperspeed()) {
@@ -199,9 +201,169 @@ void check_species(const std::string& original, const names& n, port& p, const f
             const auto i = static_cast<std::size_t>(r - 2);
             const auto state = state_of(**own, n, r);
             if (theirs.in_cluster[i])
-                CHECK((state == race_state::destroyed) == theirs.expedition.destroyed[i], context + " " + n.race(r));
+                CHECK((state == species_state::destroyed) == theirs.expedition.destroyed[i], context + " " + n.species_name(r));
         }
     }
+}
+
+// A port save as format version 1 spelled it.
+std::string as_version_1(const std::string& text) {
+    auto doc = nlohmann::json::parse(text);
+    const auto old = [](std::string name) {
+        for (auto at = name.find("species"); at != std::string::npos; at = name.find("species", at))
+            name.replace(at, 7, "race");
+        return name;
+    };
+    const auto move = [&](nlohmann::json& object, const std::string& key) {
+        if (object.contains(key)) {
+            object[old(key)] = object[key];
+            object.erase(key);
+        }
+    };
+    doc["version"] = 1;
+    if (doc.contains("about"))
+        move(doc["about"], "species_names");
+    for (auto& e : doc["entities"]) {
+        if (e.contains("star_system_info"))
+            move(e["star_system_info"], "species");
+        if (e.contains("variables")) {
+            auto out = nlohmann::json::object();
+            for (auto& [name, value] : e["variables"].items())
+                out[old(name)] = value;
+            e["variables"] = out;
+        }
+    }
+    return doc.dump(2);
+}
+
+// A save of the earlier format reads as the present one does, is written back in its own format, and loads.
+void check_version_1(const std::string& present, const names& n, port& p, const fs::path& dir) {
+    const std::string context = "version 1";
+    const auto text = as_version_1(present);
+    auto old = save_file::parse(text);
+    auto now = save_file::parse(present);
+    CHECK(old.has_value() && now.has_value(), context);
+    if (!old || !now)
+        return;
+    CHECK((*old)->bytes() == text, context);
+    CHECK(values(**old, n) == values(**now, n), context);
+    CHECK((*old)->species_names() == (*now)->species_names() && !(*old)->species_names().empty(), context);
+    (*old)->set_species_byte(5, 1, 11);
+    (*old)->set_species_byte(5, 8, 1);
+    (*old)->set_species_byte(5, 10, 1);
+    const auto wanted = values(**old, n);
+    const auto doc = nlohmann::json::parse((*old)->bytes());
+    CHECK(doc["version"] == 1 && doc.dump().find("species") == std::string::npos, context);
+    const auto file = dir / "old.json", resaved = dir / "old-again.json";
+    spit(file, (*old)->bytes());
+    CHECK(p.game->load_from(file).has_value() && p.game->save_to(resaved).has_value(), context);
+    auto last = save_file::open(resaved);
+    CHECK(last.has_value(), context);
+    if (!last)
+        return;
+    const auto got = values(**last, n);
+    for (const auto& [key, value] : wanted)
+        CHECK(got.contains(key) && got.at(key) == value, context + " " + key);
+}
+
+// Sets a field as the command line does; why not, if it will not.
+std::string put(save_file& save, const names& n, const std::string& key, const std::string& text) {
+    for (auto& f : fields_of(save, n))
+        if (f.key == key) {
+            const auto value = f.read(text);
+            if (!value)
+                return "does not take " + text;
+            if (auto why = f.why_not(*value); !why.empty())
+                return why;
+            f.set(*value);
+            return {};
+        }
+    return "no field";
+}
+
+// Planets and deposits are added, changed and taken away, within the rules, and the port reads the result.
+void check_bodies(const std::string& original, const names& n, port& p, const fs::path& dir) {
+    const std::string context = "bodies";
+    auto opened = save_file::parse(original);
+    CHECK(opened.has_value(), context);
+    save_file& save = **opened;
+    // A system with a body free among the first ten, and one with a deposit.
+    int star = -1, free = -1, other = -1, held = -1;
+    for (int i = 0; i < save.systems(); ++i)
+        for (int k = 0; k < 10; ++k) {
+            if (free < 0 && save.state(i, state_planet + k) == no_planet)
+                star = i, free = k;
+            if (held < 0 && save.deposit(i, k) != no_deposit)
+                other = i, held = k;
+        }
+    CHECK(free >= 0 && held >= 0, context);
+    if (free < 0 || held < 0)
+        return;
+    const auto body = [&](int i, int k, const char* what) {
+        return "system." + slug(system_titles(save)[static_cast<std::size_t>(i)]) + "." + what + "." +
+               std::to_string(k + 1);
+    };
+    const auto planet = body(star, free, "planet"), deposit = body(star, free, "deposit");
+
+    // What is not there cannot be set.
+    CHECK(!put(save, n, planet + ".temperature", "cold").empty(), context);
+    CHECK(!put(save, n, deposit + ".type", "water").empty(), context);
+    CHECK(!put(save, n, deposit, "mined").empty(), context);
+    CHECK(save.bytes() == original, context);
+
+    CHECK(put(save, n, planet, "terrestrial").empty(), context);
+    CHECK(save.state(star, state_temperature + free) == 1 && save.state(star, state_atmosphere + free) == 2, context);
+    CHECK(put(save, n, planet + ".temperature", "too-cold").empty(), context);
+    CHECK(put(save, n, planet + ".atmosphere", "oxygen").empty(), context);
+    CHECK(put(save, n, deposit + ".type", "colony-site").empty(), context);
+    CHECK(save.deposit(star, free) == colony_site, context);
+    CHECK(put(save, n, deposit, "colony-founded").empty(), context);
+    CHECK(save.deposit(star, free) == (mined_bit | colony_site), context);
+    CHECK(put(save, n, deposit + ".type", "colony-site").empty() &&
+              save.deposit(star, free) == (mined_bit | colony_site),
+          context);
+    CHECK(put(save, n, deposit + ".type", "metal").empty() && save.deposit(star, free) == 3, context);
+    CHECK(put(save, n, deposit, "mined").empty() && save.deposit(star, free) == (mined_bit | 3), context);
+
+    // A planet that is not terrestrial keeps nothing of the rest.
+    CHECK(put(save, n, body(other, held, "planet"), "jovian").empty(), context);
+    CHECK(save.deposit(other, held) == no_deposit && save.state(other, state_temperature + held) == no_planet &&
+              save.state(other, state_atmosphere + held) == no_planet,
+          context);
+    CHECK(!put(save, n, body(other, held, "deposit") + ".type", "water").empty(), context);
+    CHECK(put(save, n, body(other, held, "planet"), "no-planet").empty(), context);
+    CHECK(save.state(other, state_planet + held) == no_planet, context);
+
+    // No new planet or deposit beyond the chart's reach.
+    for (int i = 0; i < save.systems(); ++i) {
+        if (save.state(i, state_planet + 10) == no_planet)
+            CHECK(!put(save, n, body(i, 10, "planet"), "jovian").empty(), context);
+        if (save.state(i, state_planet + 10) == terrestrial && save.deposit(i, 10) == no_deposit)
+            CHECK(!put(save, n, body(i, 10, "deposit") + ".type", "water").empty(), context);
+    }
+
+    const auto copy = dir / "BODY.SAV", json = dir / "body.json";
+    spit(copy, save.bytes());
+    CHECK(p.game->import_original_save(copy).has_value() && p.game->save_to(json).has_value(), context);
+    auto own = save_file::open(json);
+    CHECK(own.has_value(), context);
+    if (!own)
+        return;
+    for (int i = 0; i < save.systems(); ++i) {
+        for (int at = 0; at < 36; ++at)
+            CHECK((*own)->state(i, at) == save.state(i, at), context + " state " + std::to_string(i));
+        for (int k = 0; k < deposits_per_system; ++k)
+            CHECK((*own)->deposit(i, k) == save.deposit(i, k), context + " deposit " + std::to_string(i));
+    }
+    // The port's own save takes the same edits, and the port keeps them.
+    CHECK(put(**own, n, planet, "extra-star").empty() && put(**own, n, body(other, held, "planet"), "terrestrial").empty() &&
+              put(**own, n, body(other, held, "deposit") + ".type", "organic").empty(),
+          context);
+    const auto edited = dir / "body-edited.json", again = dir / "body-again.json";
+    spit(edited, (*own)->bytes());
+    CHECK(p.game->load_from(edited).has_value() && p.game->save_to(again).has_value(), context);
+    auto last = save_file::open(again);
+    CHECK(last.has_value() && values(**last, n) == values(**own, n), context);
 }
 
 // Every name of a save's fields is in proper case, and its values can still be typed in any case.
@@ -291,12 +453,13 @@ void try_save(const fs::path& original, const fs::path& dir) {
     if (!own)
         return;
     check_species(*text, n, p, dir);
+    check_bodies(*text, n, p, dir);
     // It names things without the game's files, as the game does.
     const auto told = names::of(**own, {});
-    CHECK(told.from_game && told.items == n.items && told.races == n.races, context);
+    CHECK(told.from_game && told.items == n.items && told.species_list == n.species_list, context);
     CHECK((*own)->goal() == save.goal(), context);
     const auto borrowed = names::of(save, {}, own->get());
-    CHECK(borrowed.from_game && borrowed.items == n.items && borrowed.races == n.races, context);
+    CHECK(borrowed.from_game && borrowed.items == n.items && borrowed.species_list == n.species_list, context);
     const auto in_sav = values(save, n), in_port = values(**own, n);
     for (const auto& [key, value] : in_sav) {
         // (The port keeps no colony flag, and counts no panel the file lit without a ramming.)
@@ -310,10 +473,11 @@ void try_save(const fs::path& original, const fs::path& dir) {
     // The port's own save: unchanged on reading, editable, and loaded again with the edits.
     const auto port_text = *read_file(json);
     CHECK((*own)->bytes() == port_text, context);
+    check_version_1(port_text, n, p, dir);
     CHECK(apply_preset(**own, n, "god").has_value(), context);
     (*own)->set(supply::fuel, 123);
     (*own)->set(supply::pods, 4);
-    (*own)->set_race_byte(5, 1, 9);
+    (*own)->set_species_byte(5, 1, 9);
     const auto wanted = values(**own, n);
     CHECK(write_save_file(**own, json, port_text).has_value(), context);
     auto again = p.game->load_from(json);

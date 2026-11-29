@@ -10,14 +10,15 @@ bool context::changed(const field& f) const {
 }
 
 bool context::matches(const field& f) const {
-    return !find.empty() && slug(f.group + " " + f.label + " " + f.show(f.get())).find(find) != std::string::npos;
+    return !find.empty() && !(f.idle && f.idle()) && slug(f.group + " " + f.label + " " + f.show(f.get())).find(find) != std::string::npos;
 }
 
 field* context::by_key(const std::string& wanted) const {
-    for (auto& f : fields)
-        if (f.key == wanted)
-            return &f;
-    return nullptr;
+    if (index.empty())
+        for (std::size_t i = 0; i < fields.size(); ++i)
+            index.emplace(fields[i].key, i);
+    const auto it = index.find(wanted);
+    return it == index.end() ? nullptr : &fields[it->second];
 }
 
 void context::mark(surface& s, const field& f, int y, int label_x, int label_w, int x, int w) const {

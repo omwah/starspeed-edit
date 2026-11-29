@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -35,6 +36,7 @@ struct context {
     bool changed(const field& f) const;
     bool matches(const field& f) const;
     field* by_key(const std::string& key) const;
+    mutable std::unordered_map<std::string, std::size_t> index{}; ///< key -> place in `fields`, made when first asked
     /// While finding: marks the label of a match, and greys what does not match.
     void mark(surface& s, const field& f, int y, int label_x, int label_w, int x, int w) const;
 };
@@ -59,7 +61,7 @@ std::unique_ptr<view> make_supplies(const context& c);
 std::unique_ptr<view> make_engine(const context& c);
 std::unique_ptr<view> make_spares(const context& c);
 std::unique_ptr<view> make_systems(const context& c);
-std::unique_ptr<view> make_races(const context& c);
+std::unique_ptr<view> make_species(const context& c);
 std::unique_ptr<view> make_expedition(const context& c);
 
 // Shared by the views.

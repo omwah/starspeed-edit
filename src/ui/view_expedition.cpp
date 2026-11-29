@@ -195,9 +195,12 @@ private:
     static std::string colony_target(const context& c) {
         std::string site;
         for (const auto& f : c.fields) {
-            if (f.kind != field_kind::deposit || f.where.resource != colony_site)
+            if (f.where.body < 0 || f.where.part != body_part::mining)
                 continue;
-            if (f.get() & mined_bit)
+            const auto value = c.save.deposit(f.where.star, f.where.body);
+            if (value == no_deposit || (value & 0x0f) != colony_site)
+                continue;
+            if (value & mined_bit)
                 return f.key;
             if (site.empty())
                 site = f.key;

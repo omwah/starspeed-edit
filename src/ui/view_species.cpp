@@ -9,15 +9,15 @@ namespace ss_edit::ui {
 
 namespace {
 
-class races_view : public view {
+class species_view : public view {
 public:
-    explicit races_view(const context& c) {
+    explicit species_view(const context& c) {
         for (const auto& f : c.fields) {
             if (f.section != "Species" || f.where.aspect > 2)
                 continue;
-            if (races_.empty() || races_.back().number != f.where.race)
-                races_.push_back({f.where.race, f.group, !f.tag.empty(), {}});
-            races_.back().keys[static_cast<std::size_t>(f.where.aspect)] = f.key;
+            if (species_.empty() || species_.back().number != f.where.species)
+                species_.push_back({f.where.species, f.group, !f.tag.empty(), {}});
+            species_.back().keys[static_cast<std::size_t>(f.where.aspect)] = f.key;
         }
     }
 
@@ -50,22 +50,22 @@ public:
             column_ = std::min(2, column_ + 1);
             return true;
         }
-        return move_cursor(k, row_, static_cast<int>(races_.size()), 10);
+        return move_cursor(k, row_, static_cast<int>(species_.size()), 10);
     }
 
     // (On the trade page nothing can be changed.)
     field* current(const context& c) override {
-        return races_.empty() || page()
+        return species_.empty() || page()
                    ? nullptr
-                   : c.by_key(races_[static_cast<std::size_t>(row_)].keys[static_cast<std::size_t>(column_)]);
+                   : c.by_key(species_[static_cast<std::size_t>(row_)].keys[static_cast<std::size_t>(column_)]);
     }
 
     std::string summary(const context&) const override { return "Trade | Shown Only | t Goes Back to the Table"; }
 
     bool reveal(const std::string& wanted, const context&) override {
-        for (std::size_t r = 0; r < races_.size(); ++r)
+        for (std::size_t r = 0; r < species_.size(); ++r)
             for (int a = 0; a < 3; ++a)
-                if (races_[r].keys[static_cast<std::size_t>(a)] == wanted) {
+                if (species_[r].keys[static_cast<std::size_t>(a)] == wanted) {
                     row_ = static_cast<int>(r), column_ = a, trading_ = false;
                     return true;
                 }
@@ -74,7 +74,7 @@ public:
 
     std::vector<std::string> order(const context&) const override {
         std::vector<std::string> out;
-        for (const auto& r : races_)
+        for (const auto& r : species_)
             for (const auto& k : r.keys)
                 if (!k.empty())
                     out.push_back(k);
@@ -108,15 +108,15 @@ private:
     bool page() const { return trading_ && !split_; }
 
     void table(surface& s, rect body, const context& c) {
-        const auto here = static_cast<int>(std::count_if(races_.begin(), races_.end(), [](auto& r) { return r.here; }));
-        const int elsewhere = static_cast<int>(races_.size()) - here;
+        const auto here = static_cast<int>(std::count_if(species_.begin(), species_.end(), [](auto& r) { return r.here; }));
+        const int elsewhere = static_cast<int>(species_.size()) - here;
         bool unknown = false;
-        for (const auto& r : races_)
-            unknown |= state_of(c.save, c.names, r.number) == race_state::unknown;
-        // The lines of the table: a rule (-1 this cluster, -2 elsewhere) or a race.
+        for (const auto& r : species_)
+            unknown |= state_of(c.save, c.names, r.number) == species_state::unknown;
+        // The lines of the table: a rule (-1 this cluster, -2 elsewhere) or a species.
         std::vector<int> lines;
         int cursor_line = 0;
-        for (int i = 0; i < static_cast<int>(races_.size()); ++i) {
+        for (int i = 0; i < static_cast<int>(species_.size()); ++i) {
             if (i == 0 && here)
                 lines.push_back(-1);
             if (i == here && elsewhere)
@@ -126,7 +126,7 @@ private:
             lines.push_back(i);
         }
         const int rows = body.h - 3, count = static_cast<int>(lines.size());
-        // (A race's rule comes into sight with it.)
+        // (A species' rule comes into sight with it.)
         top_ = scrolled(top_, cursor_line, rows, count);
         if (top_ == cursor_line && top_ > 0 && lines[static_cast<std::size_t>(top_ - 1)] < 0)
             --top_;
@@ -134,8 +134,8 @@ private:
         for (int i = 0; i < count && i < top_ + rows; ++i)
             if (lines[static_cast<std::size_t>(i)] >= 0)
                 i < top_ ? ++first : ++seen;
-        s.box(body, "Species", role::acc_races, true,
-              shown_range(c.look, first, seen, static_cast<int>(races_.size())));
+        s.box(body, "Species", role::acc_species, true,
+              shown_range(c.look, first, seen, static_cast<int>(species_.size())));
         s.clip({body.y + 1, body.x + 1, body.h - 2, body.w - 2});
         const int x = body.x;
         s.put(body.y + 1, x + 3, "Species", role::dim);
@@ -160,24 +160,24 @@ private:
                 s.put(y, x + 4, title, role::dim);
                 continue;
             }
-            race(s, y, x, body.w, races_[static_cast<std::size_t>(n)], n == row_, c);
+            row(s, y, x, body.w, species_[static_cast<std::size_t>(n)], n == row_, c);
         }
         s.unclip();
     }
 
-    void race(surface& s, int y, int x, int w, const entry& r, bool cursor, const context& c) {
+    void row(surface& s, int y, int x, int w, const entry& r, bool cursor, const context& c) {
         if (cursor) {
             s.shade(y, x + 1, w - 2, ground::tint);
-            s.sign(y, x + 1, glyph::pointer, role::acc_races, true);
+            s.sign(y, x + 1, glyph::pointer, role::acc_species, true);
         }
         s.fit(y, x + 3, 14, r.name, role::text, align::left, r.here);
         if (const auto* f = c.by_key(status_key(r))) {
-            const auto state = static_cast<race_state>(f->get());
-            const role colour = state == race_state::alive       ? role::good
-                                : state == race_state::destroyed ? role::bad
-                                : state == race_state::unknown   ? role::warn
+            const auto state = static_cast<species_state>(f->get());
+            const role colour = state == species_state::alive       ? role::good
+                                : state == species_state::destroyed ? role::bad
+                                : state == species_state::unknown   ? role::warn
                                                                  : role::dim;
-            s.put(y, x + 18, f->show(f->get()), colour, state == race_state::destroyed);
+            s.put(y, x + 18, f->show(f->get()), colour, state == species_state::destroyed);
         }
         bool matched = false;
         for (int a = 0; a < 3; ++a) {
@@ -195,7 +195,7 @@ private:
                 if (c.changed(*f))
                     s.sign(y, at - 1, glyph::changed, role::changed, true);
                 if (on) {
-                    s.chip(y, at - 1, n + m + 3, role::acc_races);
+                    s.chip(y, at - 1, n + m + 3, role::acc_species);
                 }
             } else {
                 const role colour = value >= 17 ? role::stand_high : value >= 9 ? role::stand_mid : role::stand_low;
@@ -205,7 +205,7 @@ private:
                 if (c.changed(*f))
                     s.sign(y, x + 49 - len, glyph::changed, role::changed, true);
                 if (on)
-                    s.chip(y, x + 45, 6, role::acc_races);
+                    s.chip(y, x + 45, 6, role::acc_species);
                 s.gauge(y, x + 53, 24, value, 24, colour);
             }
         }
@@ -224,13 +224,13 @@ private:
 
     // What the species under the cursor sells and buys, in two columns of items.
     void trade(surface& s, rect r, bool focused, const context& c) {
-        if (races_.empty())
+        if (species_.empty())
             return;
-        const auto& e = races_[static_cast<std::size_t>(row_)];
+        const auto& e = species_[static_cast<std::size_t>(row_)];
         const auto dot = " " + std::string(c.look.sign(glyph::dot)) + " ";
         const auto* status = c.by_key(status_key(e));
         s.box(r, "Trade" + dot + e.name + (status ? dot + status->show(status->get()) : std::string()),
-              role::acc_races, focused);
+              role::acc_species, focused);
         s.clip({r.y + 1, r.x + 1, r.h - 2, r.w - 2});
         const auto offer = trade_of(c.save, c.names, e.number);
         if (!offer.known) {
@@ -268,13 +268,13 @@ private:
         s.unclip();
     }
 
-    std::vector<entry> races_;
+    std::vector<entry> species_;
     int row_ = 0, column_ = 0, top_ = 0;
     bool trading_ = false, split_ = false;
 };
 
 } // namespace
 
-std::unique_ptr<view> make_races(const context& c) { return std::make_unique<races_view>(c); }
+std::unique_ptr<view> make_species(const context& c) { return std::make_unique<species_view>(c); }
 
 } // namespace ss_edit::ui

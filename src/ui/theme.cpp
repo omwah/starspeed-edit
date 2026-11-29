@@ -22,7 +22,7 @@ std::string_view theme::sign(glyph g) const {
 
 role accent(std::size_t section) {
     constexpr std::array<role, 6> list{role::acc_supplies, role::acc_engine, role::acc_spares,
-                                       role::acc_systems,  role::acc_races,  role::acc_expedition};
+                                       role::acc_systems,  role::acc_species,  role::acc_expedition};
     return section < list.size() ? list[section] : role::acc_plain;
 }
 

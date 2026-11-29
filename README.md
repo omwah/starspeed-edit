@@ -4,15 +4,17 @@
 it puts a game into the state you want to try, without playing up to it. It edits:
 
 - the original games' `.SAV` files (both games);
-- the JSON saves of `starspeed`, the modern recreation of both games (called "the port" below).
+- the JSON saves of `starspeed`, the modern recreation of both games (called "the port" below), of format
+  version 1 or 2. A save is written back in the version it came in.
 
 What can be changed:
 
 - supplies: fuel, missile chassis, mining pods, data casings and the four resources in the hold;
 - the engine room: what is fitted in every slot of the five ship systems, and the panels broken by ramming;
 - the spares in the hold;
-- where the ship is and where its course is set, which systems are surveyed, which deposits are mined and
-  which colonies are founded;
+- where the ship is and where its course is set, and which systems are surveyed;
+- the bodies of every system: planets and their kind, temperature and atmosphere, and the deposits and colony
+  sites on them, mined or founded;
 - each species: met, treaty signed, standing;
 - the two flags that lead to the ending.
 
@@ -123,7 +125,7 @@ Six sections, each laid out for what it holds, each with its own colour:
 | `1` | Supplies | Gauges for fuel, missile chassis, mining pods, data casings and the four resources |
 | `2` | Engine Room | A board of every slot in the five ship systems, and one system's slots as a table |
 | `3` | Spares | A grid: component by tier |
-| `4` | Systems | Every star system with its bodies as a strip; where the ship is, surveys, deposits, colonies |
+| `4` | Systems | Every star system with its bodies as a strip; where the ship is, surveys; each body |
 | `5` | Species | Status, met, treaty and standing, this cluster's species first; what each trades |
 | `6` | Expedition | What leads to the ending, and what the game will do next |
 
@@ -138,9 +140,10 @@ The keys:
 | `Space` | Flip yes and no; step to the next choice |
 | `Enter` | Type a number, or pick from a list |
 | `m` | The most the game gives, or the best choice |
-| `0` | Zero, empty, no |
+| `0` | Zero, empty, no; remove a planet or deposit |
 | `r` | Back to what the file holds |
 | `a` `c` | In Systems: put the ship at this system; set the course to it |
+| `Enter`, `→` | In Systems: go from the list to a system's bodies, and from a body to its page |
 | `t` | In Species: show what the species trades, or the table again (a window of 35 rows or more shows both) |
 | `/` then `n` `N` | Find; next and previous match |
 | `p` | Presets |
@@ -200,6 +203,10 @@ itself. Status and prices cannot be edited.
 - `show` prints every field with its value and its key. The key is the last column.
 - `set` takes any number of `KEY=VALUE`. A value is a number, a name as `show` prints it (in any case, with
   spaces or hyphens: `slot.thruster.6=fast-burner`), or `max`, `yes`, `no`.
+- A body is set with the same command, from left to right, so make the planet before its deposit:
+  `system.fel-colony.planet.9=terrestrial system.fel-colony.deposit.9.type=water`. The planet's key also takes
+  `.temperature` and `.atmosphere`, and `system.fel-colony.deposit.9=mined` marks the deposit mined. `show` leaves
+  out empty places and what a body cannot have as it is.
 - `preset` applies one or more presets. `--species` takes a species' name or number.
 - `diff` prints the fields that differ between two saves.
 - `check` prints what is odd about a save. It ends with status 1 if anything is.
@@ -249,6 +256,11 @@ edited file overwrites the edit. Load the file in the game first.
 ## Limits
 
 - Trade prices and which species are destroyed can be seen but not edited.
+- Only a terrestrial planet takes a temperature, an atmosphere and a deposit, as in every save examined.
+  Making a planet something else removes them. A new terrestrial planet is Just Right with a Thin atmosphere.
+- The star chart reaches bodies 1 to 10, so body 11 is given no new planet or deposit.
+- How the original games and the port cope with bodies a game would not have made itself has not been tried by
+  playing.
 - The elapsed time, a system's owner and name, the cluster and the conversation stages cannot be edited.
 - A port save keeps no slot tier records and no colony flag, so those exist only in `.SAV` files. It keeps only
   the trade prices that differ from the game's own.

@@ -1,4 +1,5 @@
-// Every star system on a line each, with its bodies as a strip; and one system's fields beside the list.
+// Every star system on a line each, with its bodies as a strip; beside the list, one system's bodies, and in their
+// place one body's fields.
 #include "view.h"
 
 #include <algorithm>
@@ -37,7 +38,11 @@ public:
         const int lw = body.w - rw;
         list(s, {body.y, body.x, body.h, lw}, wide, c);
         ship(s, {body.y, body.x + lw, 4, rw}, c);
-        detail(s, {body.y + 4, body.x + lw, body.h - 4, rw}, wide, c);
+        const rect beside{body.y + 4, body.x + lw, body.h - 4, rw};
+        if (in_body_)
+            one_body(s, beside, c);
+        else
+            detail(s, beside, wide, c);
     }
 
     bool key(int k, context& c) override {
@@ -59,21 +64,50 @@ public:
             }
             return k == key::left || k == 'h';
         }
-        if (k == key::left || k == key::escape || k == 'h') {
+        const bool back = k == key::left || k == key::escape || k == 'h';
+        if (in_body_) {
+            if (back) {
+                in_body_ = false;
+                return true;
+            }
+            if (k == key::right || k == 'l')
+                return true;
+            return move_cursor(k, part_, body_parts, body_parts);
+        }
+        if (back) {
             in_detail_ = false;
+            return true;
+        }
+        // (Row 0 is Surveyed; the rest are the bodies.)
+        if (row_ > 0 && (k == key::right || k == key::enter || k == 'l')) {
+            in_body_ = true, part_ = 0;
             return true;
         }
         if (k == key::right || k == 'l')
             return true;
-        return move_cursor(k, row_, static_cast<int>(stars_[static_cast<std::size_t>(star_)].keys.size()), 5);
+        return move_cursor(k, row_, deposits_per_system + 1, 5);
     }
 
     field* current(const context& c) override {
         if (stars_.empty())
             return nullptr;
         const auto& keys = stars_[static_cast<std::size_t>(star_)].keys;
-        const auto n = static_cast<std::size_t>(in_detail_ ? row_ : 0);
-        return n < keys.size() ? c.by_key(keys[n]) : nullptr;
+        if (keys.empty())
+            return nullptr;
+        if (!in_detail_ || row_ == 0)
+            return c.by_key(keys.front());
+        if (in_body_)
+            return c.by_key(body_key(row_ - 1, static_cast<body_part>(part_)));
+        // In the list of bodies, only mining is changed; the rest on the body's own page.
+        auto* f = c.by_key(body_key(row_ - 1, body_part::mining));
+        return f && !f->idle() ? f : nullptr;
+    }
+
+    std::string summary(const context& c) const override {
+        if (stars_.empty())
+            return {};
+        return "Body " + std::to_string(row_) + " | " + (c.look.unicode ? "Enter or → " : "Enter or Right ") +
+               "Opens It";
     }
 
     bool reveal(const std::string& wanted, const context& c) override {
@@ -81,16 +115,20 @@ public:
             const auto* f = c.by_key(wanted);
             if (!f || f->get() < 0 || f->get() >= static_cast<int>(stars_.size()))
                 return false;
-            star_ = f->get(), row_ = 0, in_detail_ = false;
+            star_ = f->get(), row_ = 0, in_detail_ = false, in_body_ = false;
             return true;
         }
-        for (std::size_t i = 0; i < stars_.size(); ++i)
-            for (std::size_t n = 0; n < stars_[i].keys.size(); ++n)
-                if (stars_[i].keys[n] == wanted) {
-                    star_ = static_cast<int>(i), row_ = static_cast<int>(n), in_detail_ = n > 0;
-                    return true;
-                }
-        return false;
+        const auto* f = c.by_key(wanted);
+        if (!f || f->where.star < 0 || f->where.star >= static_cast<int>(stars_.size()))
+            return false;
+        star_ = f->where.star;
+        if (f->where.body < 0) {
+            row_ = 0, in_detail_ = false, in_body_ = false;
+            return true;
+        }
+        row_ = f->where.body + 1, part_ = static_cast<int>(f->where.part), in_detail_ = true;
+        in_body_ = f->where.part != body_part::mining || f->idle();
+        return true;
     }
 
     std::vector<std::string> order(const context&) const override {
@@ -106,9 +144,13 @@ public:
             return {{u ? "↑↓" : "^v", "Move"}, {u ? "→" : ">", "Bodies"}, {"Space", "Surveyed"}, {"a", "Ship Here"},
                     {"c", "Course"},           {"/", "Find"},             {"u", "Undo"},         {"w", "Write"},
                     {"q", "Quit"}};
-        return {{u ? "↑↓" : "^v", "Move"}, {u ? "←" : "<", "Systems"}, {"+/- Space", "Change"}, {"a", "Ship Here"},
-                {"c", "Course"},           {"/", "Find"},              {"u", "Undo"},           {"w", "Write"},
-                {"q", "Quit"}};
+        if (in_body_)
+            return {{u ? "↑↓" : "^v", "Move"}, {u ? "←" : "<", "Bodies"}, {"+/-", "Change"}, {"Enter", "Pick"},
+                    {"0", "Remove"},           {"/", "Find"},             {"u", "Undo"},     {"w", "Write"},
+                    {"q", "Quit"}};
+        return {{u ? "↑↓" : "^v", "Move"}, {u ? "←" : "<", "Systems"}, {"Enter", "Body"}, {"Space", "Mine"},
+                {"a", "Ship Here"},        {"c", "Course"},            {"/", "Find"},     {"u", "Undo"},
+                {"w", "Write"},            {"q", "Quit"}};
     }
 
 private:
@@ -226,10 +268,15 @@ private:
         if (stars_.empty())
             return;
         const auto& entry = stars_[static_cast<std::size_t>(star_)];
-        s.box(r, titles_[static_cast<std::size_t>(star_)], role::acc_systems, in_detail_);
-        s.clip({r.y + 1, r.x + 1, r.h - 2, r.w - 2});
-        const int bodies = std::max(0, static_cast<int>(entry.keys.size()) - 1);
+        const int bodies = deposits_per_system;
         const bool roomy = r.h - 2 >= bodies + 8;
+        // (Above the bodies: the owner, the ship, Surveyed and the heading, with blank lines where there is room.)
+        const int first = 3 + 2 * (roomy ? 2 : 1);
+        const int rows = std::max(1, std::min(bodies, r.h - 1 - first - (roomy ? 2 : 0)));
+        body_top_ = scrolled(body_top_, in_detail_ ? std::max(0, row_ - 1) : 0, rows, bodies);
+        s.box(r, titles_[static_cast<std::size_t>(star_)], role::acc_systems, in_detail_,
+              shown_range(c.look, body_top_, rows, bodies));
+        s.clip({r.y + 1, r.x + 1, r.h - 2, r.w - 2});
         int y = r.y + 1;
         s.put(y, r.x + 3, "Owner", role::dim);
         s.put(y++, r.x + 13, entry.owner, role::text);
@@ -256,38 +303,51 @@ private:
             c.mark(s, *f, y, r.x + 3, columns(f->label), r.x + 3, r.w - 4);
         }
         y += roomy ? 2 : 1;
-        if (bodies > 0) {
-            s.put(y, r.x + 3, wide ? "Body" : "#", role::dim);
-            s.put(y, r.x + 8, "Deposit", role::dim);
-            s.put(y++, r.x + 22, "State", role::dim);
-        } else {
-            s.put(y++, r.x + 3, "No deposits and no colony site.", role::dim);
-        }
-        const int rows = std::max(1, std::min(bodies, r.y + r.h - 1 - y - (roomy ? 2 : 0)));
-        body_top_ = scrolled(body_top_, in_detail_ ? std::max(0, row_ - 1) : 0, rows, bodies);
+        s.put(y, r.x + 3, wide ? "Body" : "#", role::dim);
+        s.put(y, r.x + 8, "Holds", role::dim);
+        s.put(y++, r.x + 22, "State", role::dim);
         for (int i = 0; i < rows && body_top_ + i < bodies; ++i, ++y) {
-            const int n = body_top_ + i + 1;
-            const auto* f = c.by_key(entry.keys[static_cast<std::size_t>(n)]);
-            if (!f)
+            const int k = body_top_ + i;
+            const auto* planet = c.by_key(body_key(k, body_part::planet));
+            const auto* deposit = c.by_key(body_key(k, body_part::deposit));
+            const auto* mining = c.by_key(body_key(k, body_part::mining));
+            if (!planet || !deposit || !mining)
                 continue;
-            const bool cursor = in_detail_ && row_ == n;
-            const int type = f->where.resource, value = f->get();
-            const bool mined = (value & mined_bit) != 0;
+            const bool cursor = in_detail_ && row_ == k + 1;
+            bool changed = false;
+            for (int part = 0; part < body_parts; ++part)
+                if (const auto* f = c.by_key(body_key(k, static_cast<body_part>(part))))
+                    changed |= c.changed(*f);
             if (cursor)
                 s.shade(y, r.x + 1, r.w - 2, ground::tint);
-            gutter(s, y, r.x + 1, cursor, true, c.changed(*f), role::acc_systems);
-            s.put(y, r.x + 3, std::to_string(f->where.body + 1), role::text);
-            body_sign(s, y, r.x + 8, static_cast<std::uint8_t>(value));
-            const role colour = type == colony_site ? (mined ? role::colony : role::colony_site)
-                                : mined            ? role::mined
-                                                   : resource_role(type);
-            s.fit(y, r.x + 10, 11,
-                  type == colony_site ? std::string("Colony Site") : resources_[static_cast<std::size_t>(type)], colour);
-            const auto state = f->show(value);
-            s.put(y, value_x, state, type == colony_site ? colour : mined ? role::mined : role::text);
-            if (cursor)
-                s.chip(y, value_x - 1, columns(state) + 2, role::acc_systems);
-            c.mark(s, *f, y, r.x + 10, 11, r.x + 3, r.w - 4);
+            gutter(s, y, r.x + 1, cursor, true, changed, role::acc_systems);
+            s.put(y, r.x + 3, std::to_string(k + 1), role::text);
+            const auto value = c.save.deposit(star_, k);
+            body_sign(s, y, r.x + 8, value);
+            if (mining->idle()) {
+                // No deposit: what is there, quietly.
+                const bool empty = planet->idle();
+                s.fit(y, r.x + 10, 13, planet->show(planet->get()), empty ? role::faint : role::dim);
+                if (cursor)
+                    s.chip(y, r.x + 9, std::min(13, columns(planet->show(planet->get()))) + 2, role::acc_systems);
+            } else {
+                const int type = value & 0x0f;
+                const bool mined = (value & mined_bit) != 0;
+                const role colour = type == colony_site  ? (mined ? role::colony : role::colony_site)
+                                    : mined              ? role::mined
+                                    : type < colony_site ? resource_role(type)
+                                                         : role::text;
+                s.fit(y, r.x + 10, 11, deposit->show(deposit->get()), colour);
+                const auto state = mining->show(mining->get());
+                s.put(y, value_x, state, type == colony_site ? colour : mined ? role::mined : role::text);
+                if (cursor)
+                    s.chip(y, value_x - 1, columns(state) + 2, role::acc_systems);
+            }
+            for (const auto* f : {planet, deposit})
+                if (c.matches(*f))
+                    s.recolour(y, r.x + 10, 11, role::match);
+            if (!c.find.empty() && !c.matches(*planet) && !c.matches(*deposit))
+                c.mark(s, *mining, y, r.x + 10, 11, r.x + 3, r.w - 4);
         }
         if (roomy) {
             ++y;
@@ -299,6 +359,47 @@ private:
         if (wide && roomy && r.y + r.h - 1 - y >= 5)
             legend(s, y, r.x + 3);
         s.unclip();
+    }
+
+    // One body's five fields.
+    void one_body(surface& s, rect r, const context& c) {
+        const int k = row_ - 1;
+        const auto dot = " " + std::string(c.look.sign(glyph::dot)) + " ";
+        s.box(r, titles_[static_cast<std::size_t>(star_)] + dot + "Body " + std::to_string(row_), role::acc_systems,
+              true);
+        s.clip({r.y + 1, r.x + 1, r.h - 2, r.w - 2});
+        const int value_x = r.x + 18;
+        int y = r.y + 2;
+        for (int part = 0; part < body_parts; ++part, ++y) {
+            const auto* f = c.by_key(body_key(k, static_cast<body_part>(part)));
+            if (!f)
+                continue;
+            const bool cursor = part == part_;
+            // (The label without "Body 3 ", which the title says.)
+            const auto label = f->label.substr(f->label.find(' ', 5) + 1);
+            if (cursor)
+                s.shade(y, r.x + 1, r.w - 2, ground::tint);
+            gutter(s, y, r.x + 1, cursor, true, c.changed(*f), role::acc_systems);
+            s.put(y, r.x + 3, label, role::text);
+            const auto value = f->show(f->get());
+            s.fit(y, value_x, r.w - 20, value, f->idle() ? role::dim : role::text);
+            if (cursor)
+                s.chip(y, value_x - 1, std::min(columns(value), r.w - 20) + 2, role::acc_systems);
+            c.mark(s, *f, y, r.x + 3, columns(label), r.x + 3, r.w - 4);
+        }
+        ++y;
+        if (r.y + r.h - 1 - y >= 2) {
+            s.put(y++, r.x + 3, "Only a terrestrial planet has the", role::dim);
+            s.put(y++, r.x + 3, "rest. Removing it removes them.", role::dim);
+        }
+        s.unclip();
+    }
+
+    std::string body_key(int body, body_part part) const {
+        // (The keys are the surveyed field's, then each body's fields in the order of `body_part`.)
+        const auto& keys = stars_[static_cast<std::size_t>(star_)].keys;
+        const auto at = 1 + static_cast<std::size_t>(body * body_parts) + static_cast<std::size_t>(part);
+        return at < keys.size() ? keys[at] : std::string();
     }
 
     void legend(surface& s, int y, int x) {
@@ -326,8 +427,8 @@ private:
     std::vector<star> stars_;
     std::array<char, 4> letters_{'R', 'W', 'O', 'M'};
     std::array<std::string, 4> resources_;
-    int star_ = 0, row_ = 0, top_ = 0, body_top_ = 0;
-    bool in_detail_ = false;
+    int star_ = 0, row_ = 0, part_ = 0, top_ = 0, body_top_ = 0;
+    bool in_detail_ = false, in_body_ = false;
 };
 
 } // namespace

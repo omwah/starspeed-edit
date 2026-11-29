@@ -156,7 +156,7 @@ Used only for chrome (principle 2).
 | Engine Room | `acc_engine` | 173 `#d7875f` | 130 `#af5f00` | yellow |
 | Spares | `acc_spares` | 141 `#af87ff` | 92 `#8700d7` | magenta |
 | Systems | `acc_systems` | 75 `#5fafff` | 26 `#005fd7` | blue |
-| Species | `acc_races` | 211 `#ff87af` | 162 `#d70087` | red |
+| Species | `acc_species` | 211 `#ff87af` | 162 `#d70087` | red |
 | Expedition | `acc_expedition` | 149 `#afd75f` | 64 `#5f8700` | green |
 | Presets, the list of saved games, other popups | `acc_plain` | 252 `#d0d0d0` | 238 `#444444` | default |
 
@@ -660,39 +660,42 @@ and `0` change the count.
 ### 7.4 Systems
 
 Left: every star system on a line each, in the save's order, as the game's own chart has them. Right: the ship's
-place and course, then the chosen system's fields. The strip of eleven characters is the system's bodies 1 to 11.
+place and course, then the chosen system: its owner, Surveyed, and its eleven bodies; or one body's page. The strip
+of eleven characters is the system's bodies 1 to 11.
+
+With the keyboard in the box of the system:
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies    2 Engine Room    3 Spares   [4 Systems•]  5 Species    6 Expedition        p Presets
+  1 Supplies    2 Engine Room    3 Spares   [4 Systems•]  5 Species    6 Expedition      p Presets  
 ┌─ Systems of Cluster 1 ─────────────────────────────────────┐┌─ The Ship ─────────────────────────┐
 │  System                  Owner       Ship     S Bodies     ││ ▲ At     Broodmaster Home          │
 │  Home Base               Human                ● ···········││•→ Course Fel Colony                │
-│  Broodmaster Home        Broodmaster ▲ Here   ● ···········│└────────────────────────────────────┘
+│  Broodmaster Home        Broodmaster ▲ Here   ○ ···········│└────────────────────────────────────┘
 │  Broodmaster Colony 1    Broodmaster          ○ ···········│┌─[Fel Colony]───────────────────────┐
 │  Broodmaster Colony 2    Broodmaster          ○ ···········││  Owner     Fel                     │
 │  Broodmaster Colony 3    Broodmaster          ○ ·O·········││  Ship      → Course Set Here       │
 │  Cicisbeo Home           Cicisbeo             ○ ·O·········││                                    │
 │  Didinium Base           Didinium             ○ W·W········││ •Surveyed           ● Yes          │
 │  Fel Homeworld           Fel                  ○ ···········││                                    │
-│»•Fel Colony              Fel         → Course ● ·O····Mm···││  Body Deposit       State          │
-│  Lutin Home              Lutin                ○ ···········││  2    O Organic     Not Mined      │
-│  Lutin Colony 1          Lutin                ○ ···········││  7    M Metal       Not Mined      │
-│  Lutin Colony 2          Lutin                ○ ···········││►•8    m Metal      [Mined]         │
-│  Stentor Base            Stentor              ● oww········││                                    │
-│  Hot System 1            No One               ● rrrro······││  Bodies 1 to 11     ·O····Mm···    │
-│  Hot System 2            No One               ● r··········││                                    │
-│  Cold System 1           No One               ● oow··m·····││  R W O M   A deposit, not yet mined│
-│  Cold System 2           No One               ● ww·········││  r w o m   A deposit, mined        │
-│  Cold System 3           No One               ● ww·········││  ◊  ♦      Colony site, colony     │
-│  Planet 1342             No One               ● ··♦········││  ●  ○      Surveyed, not surveyed  │
-│                                                            ││  ▲  →      Ship is here, course    │
+│»•Fel Colony              Fel         → Course ● ·O····Mm···││  Body Holds         State          │
+│  Lutin Home              Lutin                ○ ···········││  1    · Asteroid Belt              │
+│  Lutin Colony 1          Lutin                ○ ···········││  2    O Organic     Not Mined      │
+│  Lutin Colony 2          Lutin                ○ ···········││  3    · Terrestrial                │
+│  Stentor Base            Stentor              ○ OWW········││  4    · Jovian                     │
+│  Hot System 1            No One               ○ RRRRO······││  5    · Jovian                     │
+│  Hot System 2            No One               ○ R··········││  6    · Jovian                     │
+│  Cold System 1           No One               ○ OOW··M·····││  7    M Metal       Not Mined      │
+│  Cold System 2           No One               ○ WW·········││►•8    m Metal      [Mined]         │
+│  Cold System 3           No One               ○ WW·········││  9    · No Planet                  │
+│  Planet 1342             No One               ○ ··◊········││  10   · No Planet                  │
+│                                                            ││  11   · No Planet                  │
 │                                                            ││                                    │
-│                                                            ││                                    │
+│                                                            ││  Bodies 1 to 11     ·O····Mm···    │
 └────────────────────────────────────────────────────────────┘└────────────────────────────────────┘
  system.fel-colony.deposit.8 │ Was Not Mined │ Takes Not Mined · Mined                              
                                                                                                     
- ↑↓ Move  ← Systems  +/- Space Change  a Ship Here  c Course  / Find  u Undo  w Write  q Quit       
+ ↑↓ Move  ← Systems  Enter Body  Space Mine  a Ship Here  c Course  / Find  u Undo  w Write  q Quit 
 ```
 
 | Element | Role |
@@ -705,60 +708,110 @@ place and course, then the chosen system's fields. The strip of eleven character
 | `▲ Here`, `▲ At` and the name after it | `ship` |
 | `→ Course`, `→ Course Set Here` and the name after `→ Course` | `course` |
 | `●` / `○` in column S (Surveyed) | `good` / `off` |
-| Letters `R W O M` in the strip and the Deposit column | the resource roles |
+| Letters `R W O M` in the strip and the Holds column, with the resource's name | the resource roles |
 | Letters `r w o m` and the word `Mined` | `mined` |
 | `◊` / `♦` | `colony_site` / `colony` |
+| What a body with no deposit is (`Terrestrial`, `Jovian`) | `dim`; `No Planet` `faint` |
 | `·` in the strip | `faint` |
 | `•` in a gutter, and before `→ Course` | `changed` |
 | Legend | signs in their roles, words `dim` |
 
-Only the bodies that hold a deposit or a colony site are rows, since they are the only fields. The strip shows
-all eleven places. A system with neither says `No deposits and no colony site.`
+All eleven bodies are rows. A row shows the body's deposit and whether it is mined; a body with no deposit shows
+the kind of planet. A `•` marks a body with any value changed. Where the box is too short for all eleven, they
+scroll and the bottom border says which are in sight. The legend appears where there is room for it, from a window
+of 36 rows.
 
-When the section is first opened, the cursor is on the system the ship is at.
+`Enter` or `→` opens the body's page, which takes the place of the system's box:
+
+```text
+ GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
+  1 Supplies    2 Engine Room    3 Spares   [4 Systems•]  5 Species    6 Expedition      p Presets  
+┌─ Systems of Cluster 1 ─────────────────────────────────────┐┌─ The Ship ─────────────────────────┐
+│  System                  Owner       Ship     S Bodies     ││ ▲ At     Broodmaster Home          │
+│  Home Base               Human                ● ···········││•→ Course Fel Colony                │
+│  Broodmaster Home        Broodmaster ▲ Here   ○ ···········│└────────────────────────────────────┘
+│  Broodmaster Colony 1    Broodmaster          ○ ···········│┌─[Fel Colony · Body 8]──────────────┐
+│  Broodmaster Colony 2    Broodmaster          ○ ···········││                                    │
+│  Broodmaster Colony 3    Broodmaster          ○ ·O·········││  Planet         Terrestrial        │
+│  Cicisbeo Home           Cicisbeo             ○ ·O·········││  Temperature    Too Cold           │
+│  Didinium Base           Didinium             ○ W·W········││  Atmosphere     None               │
+│  Fel Homeworld           Fel                  ○ ···········││► Deposit       [Metal]             │
+│»•Fel Colony              Fel         → Course ● ·O····Mm···││ •Mining         Mined              │
+│  Lutin Home              Lutin                ○ ···········││                                    │
+│  Lutin Colony 1          Lutin                ○ ···········││  Only a terrestrial planet has the │
+│  Lutin Colony 2          Lutin                ○ ···········││  rest. Removing it removes them.   │
+│  Stentor Base            Stentor              ○ OWW········││                                    │
+│  Hot System 1            No One               ○ RRRRO······││                                    │
+│  Hot System 2            No One               ○ R··········││                                    │
+│  Cold System 1           No One               ○ OOW··M·····││                                    │
+│  Cold System 2           No One               ○ WW·········││                                    │
+│  Cold System 3           No One               ○ WW·········││                                    │
+│  Planet 1342             No One               ○ ··◊········││                                    │
+│                                                            ││                                    │
+│                                                            ││                                    │
+│                                                            ││                                    │
+└────────────────────────────────────────────────────────────┘└────────────────────────────────────┘
+ system.fel-colony.deposit.8.type │ Takes Nothing · Radioactive · Water · Organic · Metal · Colony… 
+                                                                                                    
+ ↑↓ Move  ← Bodies  +/- Change  Enter Pick  0 Remove  / Find  u Undo  w Write  q Quit               
+```
+
+- The five lines are the body's planet, temperature, atmosphere, deposit, and mining (called Colony for a colony
+  site).
+- A value that cannot be set as things are shows as `-`, and the status line says why when the cursor is on it:
+  `Only a terrestrial planet has one`, `Only a terrestrial planet holds a deposit`, `There is no deposit there`.
+- Making a planet anything but terrestrial removes its temperature, atmosphere and deposit. One undo brings all of
+  them back.
+- A new planet or deposit on body 11 is refused: `The chart goes no further than body 10.`
+- `0` removes the planet or the deposit.
 
 With the keyboard in the list:
 
 ```text
- GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies    2 Engine Room    3 Spares   [4 Systems•]  5 Species    6 Expedition        p Presets
+ GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 2 Not Written 
+  1 Supplies    2 Engine Room    3 Spares   [4 Systems•]  5 Species    6 Expedition      p Presets  
 ┌─[Systems of Cluster 1]─────────────────────────────────────┐┌─ The Ship ─────────────────────────┐
 │  System                  Owner       Ship     S Bodies     ││ ▲ At     Broodmaster Home          │
 │  Home Base               Human                ● ···········││•→ Course Fel Colony                │
-│  Broodmaster Home        Broodmaster ▲ Here   ● ···········│└────────────────────────────────────┘
+│  Broodmaster Home        Broodmaster ▲ Here   ○ ···········│└────────────────────────────────────┘
 │  Broodmaster Colony 1    Broodmaster          ○ ···········│┌─ Fel Colony ───────────────────────┐
 │  Broodmaster Colony 2    Broodmaster          ○ ···········││  Owner     Fel                     │
 │  Broodmaster Colony 3    Broodmaster          ○ ·O·········││  Ship      → Course Set Here       │
 │  Cicisbeo Home           Cicisbeo             ○ ·O·········││                                    │
 │  Didinium Base           Didinium             ○ W·W········││ •Surveyed           ● Yes          │
 │  Fel Homeworld           Fel                  ○ ···········││                                    │
-│►•Fel Colony              Fel         → Course ● ·O····Mm···││  Body Deposit       State          │
-│  Lutin Home              Lutin                ○ ···········││  2    O Organic     Not Mined      │
-│  Lutin Colony 1          Lutin                ○ ···········││  7    M Metal       Not Mined      │
-│  Lutin Colony 2          Lutin                ○ ···········││ •8    m Metal       Mined          │
-│  Stentor Base            Stentor              ● oww········││                                    │
-│  Hot System 1            No One               ● rrrro······││  Bodies 1 to 11     ·O····Mm···    │
-│  Hot System 2            No One               ● r··········││                                    │
-│  Cold System 1           No One               ● oow··m·····││  R W O M   A deposit, not yet mined│
-│  Cold System 2           No One               ● ww·········││  r w o m   A deposit, mined        │
-│  Cold System 3           No One               ● ww·········││  ◊  ♦      Colony site, colony     │
-│  Planet 1342             No One               ● ··♦········││  ●  ○      Surveyed, not surveyed  │
-│                                                            ││  ▲  →      Ship is here, course    │
+│►•Fel Colony              Fel         → Course ● ·O····MM···││  Body Holds         State          │
+│  Lutin Home              Lutin                ○ ···········││  1    · Asteroid Belt              │
+│  Lutin Colony 1          Lutin                ○ ···········││  2    O Organic     Not Mined      │
+│  Lutin Colony 2          Lutin                ○ ···········││  3    · Terrestrial                │
+│  Stentor Base            Stentor              ○ OWW········││  4    · Jovian                     │
+│  Hot System 1            No One               ○ RRRRO······││  5    · Jovian                     │
+│  Hot System 2            No One               ○ R··········││  6    · Jovian                     │
+│  Cold System 1           No One               ○ OOW··M·····││  7    M Metal       Not Mined      │
+│  Cold System 2           No One               ○ WW·········││  8    M Metal       Not Mined      │
+│  Cold System 3           No One               ○ WW·········││  9    · No Planet                  │
+│  Planet 1342             No One               ○ ··◊········││  10   · No Planet                  │
+│                                                            ││  11   · No Planet                  │
 │                                                            ││                                    │
-│                                                            ││                                    │
+│                                                            ││  Bodies 1 to 11     ·O····MM···    │
 └────────────────────────────────────────────────────────────┘└────────────────────────────────────┘
  system.fel-colony.surveyed │ Was No │ Takes No · Yes                                               
                                                                                                     
  ↑↓ Move  → Bodies  Space Surveyed  a Ship Here  c Course  / Find  u Undo  w Write  q Quit          
 ```
 
+When the section is first opened, the cursor is on the system the ship is at.
+
 - `↑ ↓` move a system at a time, and the right side follows.
 - `Space` turns Surveyed on and off for the system.
 - `a` puts the ship at this system (the field `at`). `c` sets the course to it (the field `course`). Both can be
-  undone and both show `•`. These two keys work in either pane.
-- `→` or `Enter` gives the keyboard to the box of the system. `←` or `Esc` gives it back.
-- In that box `↑ ↓` move over Surveyed and the bodies; `Space`, `+` and `-` change; `Enter` opens the list of
-  choices.
+  undone and both show `•`. These two keys work wherever the keyboard is.
+- `→` or `Enter` gives the keyboard to the box of the system. `←` or `Esc` gives it back. From a body's page they
+  go back to the box of the system.
+- In that box `↑ ↓` move over Surveyed and the bodies. `Space`, `+` and `-` change Surveyed, or whether the body's
+  deposit is mined. `Enter` on a body opens its page.
+- On a body's page `↑ ↓` move over the five lines; `Space`, `+` and `-` change; `Enter` opens the list of choices.
+- Find jumps to a planet, a deposit or a value of one that is there, not to the empty places.
 - The list is never filtered or put in another order.
 
 The box `The Ship` is not a place for the cursor. It reports the two fields; `a` and `c` set them.
@@ -843,7 +896,7 @@ the trade box are shown together, the box 16 rows at the bottom, and `t` is not 
 
 | Element | Role |
 |---|---|
-| Tab, border, title, `►`, cursor cell `[ •18]`, key-bar keys | `acc_races` |
+| Tab, border, title, `►`, cursor cell `[ •18]`, key-bar keys | `acc_species` |
 | Rules and their words (`In This Cluster · 6`) | `faint` line, `dim` words |
 | Species names | `text`, bold for those in this cluster |
 | `Alive`, `Destroyed`, `Not Here`, `Unknown` | `good`, `bad` bold, `dim`, `warn` |
@@ -1457,7 +1510,8 @@ The smallest size at which the editor works. The body is 19 rows.
 - **Engine Room:** the left box is 26 wide and has no legend (it is in the help); the columns of the right box
   are narrower.
 - **Spares:** cells of 26 with no bars, and no blank lines between rows.
-- **Systems:** the left box is 43 wide with no Owner column and only the sign in the Ship column; no legend; the
+- **Systems:** the left box is 43 wide with no Owner column and only the sign in the Ship column; no legend; nine
+  bodies in sight at a time; the
   list scrolls.
 - **Species:** unchanged; `t` shows the trade page.
 - **Expedition:** gauges 20 wide; the three boxes are 8, 6 and 5 rows.
@@ -1496,25 +1550,25 @@ The smallest size at which the editor works. The body is 19 rows.
 ┌─ Systems of Cluster 1 ──────────────────┐┌─ The Ship ────────────────────────┐
 │  System                    S Bodies     ││ ▲ At     Broodmaster Home         │
 │  Home Base                 ● ···········││•→ Course Fel Colony               │
-│  Broodmaster Home        ▲ ● ···········│└───────────────────────────────────┘
+│  Broodmaster Home        ▲ ○ ···········│└───────────────────────────────────┘
 │  Broodmaster Colony 1      ○ ···········│┌─[Fel Colony]──────────────────────┐
 │  Broodmaster Colony 2      ○ ···········││  Owner     Fel                    │
 │  Broodmaster Colony 3      ○ ·O·········││  Ship      → Course Set Here      │
-│  Cicisbeo Home             ○ ·O·········││                                   │
-│  Didinium Base             ○ W·W········││ •Surveyed           ● Yes         │
-│  Fel Homeworld             ○ ···········││                                   │
-│»•Fel Colony              → ● ·O····Mm···││  #    Deposit       State         │
-│  Lutin Home                ○ ···········││  2    O Organic     Not Mined     │
-│  Lutin Colony 1            ○ ···········││  7    M Metal       Not Mined     │
-│  Lutin Colony 2            ○ ···········││►•8    m Metal      [Mined]        │
-│  Stentor Base              ● oww········││                                   │
-│  Hot System 1              ● rrrro······││  Bodies 1 to 11     ·O····Mm···   │
-│  Hot System 2              ● r··········││                                   │
-│  Cold System 1             ● oow··m·····││                                   │
-└────────────────────────── 1–16 of 19 ▼ ─┘└───────────────────────────────────┘
+│  Cicisbeo Home             ○ ·O·········││ •Surveyed           ● Yes         │
+│  Didinium Base             ○ W·W········││  #    Holds         State         │
+│  Fel Homeworld             ○ ···········││  1    · Asteroid Belt             │
+│»•Fel Colony              → ● ·O····Mm···││  2    O Organic     Not Mined     │
+│  Lutin Home                ○ ···········││  3    · Terrestrial               │
+│  Lutin Colony 1            ○ ···········││  4    · Jovian                    │
+│  Lutin Colony 2            ○ ···········││  5    · Jovian                    │
+│  Stentor Base              ○ OWW········││  6    · Jovian                    │
+│  Hot System 1              ○ RRRRO······││  7    M Metal       Not Mined     │
+│  Hot System 2              ○ R··········││►•8    m Metal      [Mined]        │
+│  Cold System 1             ○ OOW··M·····││  9    · No Planet                 │
+└────────────────────────── 1–16 of 19 ▼ ─┘└───────────────────── 1–9 of 11 ▼ ─┘
  system.fel-colony.deposit.8 │ Was Not Mined │ Takes Not Mined · Mined          
                                                                                 
- ↑↓ Move  ← Systems  +/- Space Change  a Ship Here  c Course  w Write  q Quit   
+ ↑↓ Move  ← Systems  Enter Body  Space Mine  a Ship Here  w Write  q Quit       
 ```
 
 ```text
@@ -1672,13 +1726,13 @@ Between 80 and 99 columns the 80-column layouts are used. The step to the 100-co
 | `Space` | Flip Yes and No; step a choice forward, going round; in the Systems list, flip Surveyed |
 | `Enter` | Type a number, or pick from a list; on an index row, go into the pane; on a row of Expedition that can only be read, go to where it can be changed |
 | `m` | The most the game gives, or the best choice |
-| `0` | Zero, Empty, No; Not Mined or No Colony for a deposit |
+| `0` | Zero, Empty, No; No Planet or Nothing for a body; Not Mined or No Colony |
 | `r` | Put this value back to what the file holds |
 | `a` `c` | Systems: ship here, course here |
 | `t` | Species: the trade page, or the table again |
 | `/` | Find (7.10) |
 | `n` `N` | Next, previous match |
-| `Esc` | Clear the find; leave the box of a system; close a popup |
+| `Esc` | Clear the find; leave a body's page or a system's box; close a popup |
 | `p` | Presets |
 | `u` | Undo |
 | `U` | Redo |

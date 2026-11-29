@@ -59,7 +59,7 @@ constexpr std::array<paint, static_cast<std::size_t>(role::count_)> paints{{
     {173, 130, COLOR_YELLOW, true, false, true, false, false},      // engine room
     {141, 92, COLOR_MAGENTA, true, false, true, false, false},      // spares
     {75, 26, COLOR_BLUE, true, false, true, false, false},          // systems
-    {211, 162, COLOR_RED, true, false, true, false, false},         // races
+    {211, 162, COLOR_RED, true, false, true, false, false},         // species
     {149, 64, COLOR_GREEN, true, false, true, false, false},        // expedition
     {252, 238, none, true, false, true, false, false},              // plain accent
 }};

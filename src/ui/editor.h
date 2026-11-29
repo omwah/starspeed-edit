@@ -40,8 +40,8 @@ private:
     bool value_key(int k, field& f);
     void edit(field& f);
     void preset_menu();
-    void race_menu(int preset);
-    void run_preset(int preset, int race);
+    void species_menu(int preset);
+    void run_preset(int preset, int species);
     void build(); ///< the fields and the six screens, from the save as it now is
     void reload();
     void reload_now();

@@ -72,7 +72,7 @@ bool look_option(ui::look_options& look, const std::string& name, const std::str
 int main(int argc, char** argv) {
     std::vector<std::string> args;
     std::vector<fs::path> data, saves;
-    std::string race;
+    std::string species;
     fs::path names_from;
     bool dry = false;
     ui::look_options look;
@@ -90,7 +90,7 @@ int main(int argc, char** argv) {
         else if (a == "--saves")
             saves.emplace_back(argv[++i]);
         else if (a == "--species")
-            race = argv[++i];
+            species = argv[++i];
         else if (a == "--names-from")
             names_from = argv[++i];
         else if (a == "--dry-run")
@@ -116,7 +116,7 @@ int main(int argc, char** argv) {
         if (!opened_names)
             return fail_with(names_from.string() + ": " + opened_names.error().message, 4);
         other_game = std::move(*opened_names);
-        if (other_game->item_names().empty() || other_game->race_names().empty())
+        if (other_game->item_names().empty() || other_game->species_names().empty())
             return fail_with(names_from.string() +
                                  ": holds no names (it must be a save the port has written since it began to keep them)",
                              4);
@@ -129,7 +129,7 @@ int main(int argc, char** argv) {
     }
     if (command == "presets") {
         for (const auto& p : presets())
-            std::printf("%-10s %s%s\n", p.id.c_str(), p.what.c_str(), p.wants_race ? " (needs --species)" : "");
+            std::printf("%-10s %s%s\n", p.id.c_str(), p.what.c_str(), p.wants_species ? " (needs --species)" : "");
         return 0;
     }
     const bool known = command == "show" || command == "set" || command == "preset" || command == "diff" ||
@@ -161,14 +161,17 @@ int main(int argc, char** argv) {
         for (auto& f : fields_of(save, n)) {
             if (args.size() > 2 && slug(f.section) != slug(args[2]))
                 continue;
+            // (Of the bodies, only what is there or could be put there.)
+            if (f.where.body >= 0 && (f.where.part == body_part::planet ? f.idle() : f.closed && !f.closed().empty()))
+                continue;
             if (f.section != section)
                 std::printf("\n== %s\n", (section = f.section).c_str()), group.clear();
             if (f.group != group)
                 std::printf("  %s%s\n", (group = f.group).c_str(), f.tag.empty() ? "" : ("  (" + f.tag + ")").c_str());
             std::printf("    %-34s %-22s %s\n", f.label.c_str(), f.show(f.get()).c_str(), f.set ? f.key.c_str() : "");
             // (A species' status is the last of its lines: what it trades follows.)
-            if (f.where.race >= 0 && f.where.aspect == 3)
-                print_trade(trade_of(save, n, f.where.race));
+            if (f.where.species >= 0 && f.where.aspect == 3)
+                print_trade(trade_of(save, n, f.where.species));
         }
         return 0;
     }
@@ -196,10 +199,10 @@ int main(int argc, char** argv) {
     for (std::size_t i = 2; i < args.size(); ++i) {
         if (command == "preset") {
             int number = 0;
-            if (!race.empty()) {
-                const auto r = race_named(save, n, race);
+            if (!species.empty()) {
+                const auto r = species_named(save, n, species);
                 if (!r)
-                    return fail_with("no species called " + race, 2);
+                    return fail_with("no species called " + species, 2);
                 number = *r;
             }
             auto said = apply_preset(save, n, args[i], number);
@@ -218,6 +221,8 @@ int main(int argc, char** argv) {
                     const auto value = f.read(text);
                     if (!value)
                         return fail_with(key + " does not take " + text, 2);
+                    if (const auto why = f.why_not(*value); !why.empty())
+                        return fail_with(key + ": " + why, 2);
                     f.set(*value);
                     found = true;
                     break;

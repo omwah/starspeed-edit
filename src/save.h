@@ -26,6 +26,11 @@ constexpr int resource_count = 4;
 constexpr int deposits_per_system = 11;
 constexpr std::uint8_t no_deposit = 0xFF, mined_bit = 0x10, colony_site = 4;
 
+/// A system's 36 bytes of state hold its bodies in three rows of eleven: temperature, atmosphere and kind of planet.
+constexpr int state_temperature = 0, state_atmosphere = 11, state_planet = 22;
+/// An unset byte of those rows (no planet; or a planet that has no temperature and atmosphere).
+constexpr std::uint8_t no_planet = 0xFF, terrestrial = 0;
+
 /// Which fitting each of a group's records in a .SAV is (the order the engine room lists its boxes).
 constexpr std::array<std::array<int, 13>, 5> record_slot{{
     {3, 2, 0, 1, 8, 9, 6, 7, 5, 4, 0, 0, 0},
@@ -64,29 +69,32 @@ public:
 
     virtual int systems() const = 0;
     virtual std::string system_name(int i) const = 0;
-    virtual int system_race(int i) const = 0;
+    virtual int system_species(int i) const = 0;
     /// Whether the system has been taken from its owners, or left by them.
     virtual bool system_taken(int i) const = 0;
     virtual bool surveyed(int i) const = 0;
     virtual void set_surveyed(int i, bool value) = 0;
     virtual std::uint8_t deposit(int i, int k) const = 0;
     virtual void set_deposit(int i, int k, std::uint8_t value) = 0;
+    /// A byte of a system's state, 0..35 (0xFF where the file keeps none). Its rows are the `state_` constants.
+    virtual std::uint8_t state(int i, int at) const = 0;
+    virtual void set_state(int i, int at, std::uint8_t value) = 0;
     virtual int current_system() const = 0;
     /// Puts the ship at a system (and its place in space there).
     virtual void set_current_system(int i) = 0;
     virtual int destination() const = 0;
     virtual void set_destination(int i) = 0;
 
-    /// A byte of a race's record (races 2 and up, offsets 0..28).
-    virtual int race_byte(int race, int offset) const = 0;
-    virtual void set_race_byte(int race, int offset, int value) = 0;
-    /// What a race sells and buys, if the file holds it: a .SAV holds every race's, a port save only those that
+    /// A byte of a species' record (species 2 and up, offsets 0..28).
+    virtual int species_byte(int species, int offset) const = 0;
+    virtual void set_species_byte(int species, int offset, int value) = 0;
+    /// What a species sells and buys, if the file holds it: a .SAV holds every species's, a port save only those that
     /// differ from the program's.
-    virtual std::optional<price_row> prices(int race) const = 0;
+    virtual std::optional<price_row> prices(int species) const = 0;
 
-    /// The names the file itself gives (the port writes them): items by number, races from race 2. Empty if none.
+    /// The names the file itself gives (the port writes them): items by number, species from species 2. Empty if none.
     virtual std::vector<std::string> item_names() const { return {}; }
-    virtual std::vector<std::string> race_names() const { return {}; }
+    virtual std::vector<std::string> species_names() const { return {}; }
 
     /// Takes the resource goal another save tells for this save's cluster, for a file that does not hold it.
     void borrow_goal(const save_file& other) {

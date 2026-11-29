@@ -44,7 +44,7 @@ void editor::build() {
         *save_, names_, fields_, on_disk_, look_, {}, [this](field& f, int v) { set(f, v); },
         [this](std::string text, role r) { say(std::move(text), r); }, [this](const std::string& k) { go(k); }});
     views_ = {make_supplies(*context_), make_engine(*context_), make_spares(*context_),
-              make_systems(*context_),  make_races(*context_),  make_expedition(*context_)};
+              make_systems(*context_),  make_species(*context_),  make_expedition(*context_)};
 }
 
 void editor::reload() {
@@ -140,8 +140,13 @@ void editor::set(field& f, int value) {
     }
     if (value == f.get())
         return;
+    if (const auto why = f.why_not(value); !why.empty()) {
+        say(why + ".", role::warn);
+        return;
+    }
     remember(save_->bytes());
     f.set(value);
+    refresh_fields(fields_);
 }
 
 void editor::go(const std::string& wanted) {
@@ -168,6 +173,7 @@ void editor::travel(std::vector<std::string>& from, std::vector<std::string>& to
     }
     from.pop_back();
     to.push_back(now);
+    refresh_fields(fields_);
     std::vector<const field*> different;
     for (std::size_t i = 0; i < fields_.size(); ++i)
         if (fields_[i].kind != field_kind::status && fields_[i].get() != before[i])
@@ -249,7 +255,7 @@ void editor::edit(field& f) {
     }
     number_setup n;
     n.title = f.label;
-    if (f.where.race >= 0 || f.where.component >= 0)
+    if (f.where.species >= 0 || f.where.component >= 0)
         n.title = f.group + " " + dot + " " + f.label;
     n.accent = at;
     n.range = std::to_string(f.min) + " to " + std::to_string(f.max) + ".  m gives " + std::to_string(f.top) + ".";
@@ -281,6 +287,11 @@ bool editor::value_key(int k, field& f) {
         say("This line only shows how things stand.");
         return true;
     }
+    if (f.closed)
+        if (const auto why = f.closed(); !why.empty()) {
+            say(why + ".", role::warn);
+            return true;
+        }
     const int value = f.get();
     switch (k) {
     case '+':
@@ -304,14 +315,17 @@ bool editor::value_key(int k, field& f) {
         }
         break;
     case 'm':
+        if (f.where.body >= 0 && f.where.part != body_part::mining)
+            break; // (no planet or deposit is the most)
         if (f.key == "panels")
             set(f, 0);
         else
             set(f, f.choices.empty() ? f.top : f.choices.back().value);
         break;
     case '0':
-        if (f.kind == field_kind::deposit)
-            set(f, f.choices.front().value); // (0 is a resource here, not "nothing")
+        if (f.kind == field_kind::deposit ||
+            (f.where.body >= 0 && (f.where.part == body_part::planet || f.where.part == body_part::deposit)))
+            set(f, f.choices.front().value); // (nothing there: a choice's 0 is not it)
         else if (f.kind == field_kind::slot || f.kind == field_kind::yes_no || f.key == "panels" ||
                  (f.choices.empty() && f.min <= 0))
             set(f, 0);
@@ -355,23 +369,23 @@ std::vector<text_line> editor::change_lines(const std::vector<ss_edit::change>& 
 
 void editor::preset_menu() {
     open(make_presets([this](int i) {
-        if (presets()[static_cast<std::size_t>(i)].wants_race)
-            race_menu(i);
+        if (presets()[static_cast<std::size_t>(i)].wants_species)
+            species_menu(i);
         else
             run_preset(i, 0);
     }));
 }
 
-void editor::race_menu(int preset) {
+void editor::species_menu(int preset) {
     pick_setup p;
     p.title = presets()[static_cast<std::size_t>(preset)].title + ": Which Species?";
-    p.accent = role::acc_races;
+    p.accent = role::acc_species;
     p.counted = true;
     std::vector<int> numbers;
     for (const bool here : {true, false})
-        for (int r = 2; r < 2 + race_count(*save_); ++r)
-            if (race_here(*save_, names_, r) == here) {
-                option o{names_.race(r), role::text, {}};
+        for (int r = 2; r < 2 + species_count(*save_); ++r)
+            if (species_here(*save_, names_, r) == here) {
+                option o{names_.species_name(r), role::text, {}};
                 if (here)
                     o.after.push_back({"In This Cluster", role::dim, false, 16});
                 p.options.push_back(std::move(o));
@@ -381,16 +395,17 @@ void editor::race_menu(int preset) {
     open(make_pick(std::move(p)));
 }
 
-void editor::run_preset(int index, int race) {
+void editor::run_preset(int index, int species) {
     const auto& p = presets()[static_cast<std::size_t>(index)];
     const auto before = save_->bytes();
-    auto said = apply_preset(*save_, names_, p.id, race);
+    auto said = apply_preset(*save_, names_, p.id, species);
     if (!said) {
         (void)save_->restore(before);
         say(said.error().message, role::bad);
         return;
     }
     const bool altered = save_->bytes() != before;
+    refresh_fields(fields_);
     std::vector<ss_edit::change> list;
     if (altered) {
         remember(before);
@@ -889,6 +904,8 @@ void editor::field_line(surface& s, int y) {
         }
     }
     std::string note = f->note ? f->note() : std::string();
+    if (note.empty() && f->closed)
+        note = f->closed();
     if (note.empty() && f->where.component >= 0 && f->kind == field_kind::number)
         note = "m sets " + std::to_string(f->top);
     if (!note.empty())

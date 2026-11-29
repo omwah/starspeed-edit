@@ -1,6 +1,7 @@
 #include "save.h"
 
 #include "formats/original/sav.h"
+#include "games/common/old_names.h"
 #include "games/common/survey/survey.h"
 #include "games/common/world/world_fields.h"
 #include "games/common/world/world_save.h"
@@ -121,12 +122,15 @@ public:
             name += static_cast<char>(data_[record(i) + k]);
         return name;
     }
-    int system_race(int i) const override { return data_[record(i) + 10]; }
+    int system_species(int i) const override { return data_[record(i) + 10]; }
     bool system_taken(int i) const override { return data_[record(i) + 47] != 0; }
     bool surveyed(int i) const override { return data_[record(i) + 46] != 0; }
     void set_surveyed(int i, bool v) override { data_[record(i) + 46] = v ? 1 : 0; }
     std::uint8_t deposit(int i, int k) const override { return data_[deposits(i) + k]; }
     void set_deposit(int i, int k, std::uint8_t v) override { data_[deposits(i) + k] = v; }
+    // (The states follow the system records, 36 bytes each.)
+    std::uint8_t state(int i, int at) const override { return data_[state_of_system(i) + at]; }
+    void set_state(int i, int at, std::uint8_t v) override { data_[state_of_system(i) + at] = v; }
     int current_system() const override { return u8(at_[F::current_system]); }
     void set_current_system(int i) override {
         data_[at_[F::current_system]] = static_cast<std::uint8_t>(i);
@@ -137,12 +141,12 @@ public:
     int destination() const override { return u8(at_[F::destination]); }
     void set_destination(int i) override { data_[at_[F::destination]] = static_cast<std::uint8_t>(i); }
 
-    int race_byte(int race, int offset) const override { return data_[race_at(race, offset)]; }
-    void set_race_byte(int race, int offset, int v) override {
-        data_[race_at(race, offset)] = static_cast<std::uint8_t>(v);
+    int species_byte(int species, int offset) const override { return data_[species_at(species, offset)]; }
+    void set_species_byte(int species, int offset, int v) override {
+        data_[species_at(species, offset)] = static_cast<std::uint8_t>(v);
     }
-    std::optional<price_row> prices(int race) const override {
-        const auto at = at_[F::prices] + 46u * static_cast<std::size_t>(race - 2);
+    std::optional<price_row> prices(int species) const override {
+        const auto at = at_[F::prices] + 46u * static_cast<std::size_t>(species - 2);
         auto row = price_row::from_bytes(std::span<const std::uint8_t>(data_).subspan(at, 46));
         return row ? std::optional(*row) : std::nullopt;
     }
@@ -190,9 +194,10 @@ private:
         data_[at + 1] = static_cast<std::uint8_t>((v >> 8) & 0xff);
     }
     std::size_t record(int i) const { return 4 + 50u * static_cast<std::size_t>(i); }
+    std::size_t state_of_system(int i) const { return 4 + n_ * 50 + 36u * static_cast<std::size_t>(i); }
     std::size_t deposits(int i) const { return 4 + n_ * 86 + 11u * static_cast<std::size_t>(i); }
-    std::size_t race_at(int race, int offset) const {
-        return at_[F::race_records] + 29u * static_cast<std::size_t>(race - 2) + static_cast<std::size_t>(offset);
+    std::size_t species_at(int species, int offset) const {
+        return at_[F::species_records] + 29u * static_cast<std::size_t>(species - 2) + static_cast<std::size_t>(offset);
     }
 
     std::vector<std::uint8_t> data_;
@@ -215,7 +220,8 @@ public:
         auto doc = json::parse(text, nullptr, false);
         if (doc.is_discarded() || !doc.is_object() || doc.value("format", "") != "starspeed-save")
             return fail(errc::bad_format, "not a saved game");
-        if (doc.value("version", 0) != 1)
+        const int version = doc.value("version", 0);
+        if (version < 1 || version > starspeed::save::save_format_version)
             return fail(errc::unsupported, "a saved game of a version this editor does not know");
         const std::string game = doc.value("game", "");
         if (!game.starts_with("lightspeed") && !game.starts_with("hyperspeed"))
@@ -224,11 +230,16 @@ public:
         {
             auto serializers = starspeed::games::world_serializers();
             entt::registry scratch;
-            auto read = starspeed::save::read_save(doc, serializers, scratch);
+            // (It reads the present names: an older save is given them first, in a copy.)
+            auto present = doc;
+            if (version == 1)
+                starspeed::games::old_names::convert_version_1_save(present);
+            auto read = starspeed::save::read_save(present, serializers, scratch);
             if (!read)
                 return std::unexpected(read.error());
         }
         doc_ = std::move(doc);
+        old_names_ = version == 1;
         hyperspeed_ = game.starts_with("hyperspeed");
         player_ = -1;
         std::vector<std::pair<int, int>> found; // (place in the cluster file, entity)
@@ -325,7 +336,7 @@ public:
 
     int systems() const override { return static_cast<int>(order_.size()); }
     std::string system_name(int i) const override { return info(i).value("name", ""); }
-    int system_race(int i) const override { return info(i).value("race", 0); }
+    int system_species(int i) const override { return info(i).value(named("species"), 0); }
     bool system_taken(int i) const override { return info(i)["trailer"][3].get<int>() != 0; }
     bool surveyed(int i) const override { return info(i)["trailer"][2].get<int>() != 0; }
     void set_surveyed(int i, bool v) override { system(i)["star_system_info"]["trailer"][2] = v ? 1 : 0; }
@@ -333,6 +344,14 @@ public:
         return static_cast<std::uint8_t>(doc_["entities"][order_[i]]["system_deposits"][k].get<int>());
     }
     void set_deposit(int i, int k, std::uint8_t v) override { system(i)["system_deposits"][k] = v; }
+    std::uint8_t state(int i, int at) const override {
+        const auto& e = doc_["entities"][order_[i]];
+        return e.contains("system_state") ? static_cast<std::uint8_t>(e["system_state"][at].get<int>()) : no_planet;
+    }
+    void set_state(int i, int at, std::uint8_t v) override {
+        if (system(i).contains("system_state"))
+            system(i)["system_state"][at] = v;
+    }
     int current_system() const override {
         const auto& p = doc_["entities"][player_];
         if (p.contains("location")) {
@@ -356,19 +375,19 @@ public:
     }
     void set_destination(int i) override { set_variable("chart.selected", i + 1); }
 
-    int race_byte(int race, int offset) const override {
-        return static_cast<int>(variable(common::race_field(race, static_cast<unsigned>(offset)), 0));
+    int species_byte(int species, int offset) const override {
+        return static_cast<int>(variable(named(common::species_field(species, static_cast<unsigned>(offset))), 0));
     }
-    void set_race_byte(int race, int offset, int v) override {
-        set_variable(common::race_field(race, static_cast<unsigned>(offset)), v);
-        if (offset == 8) // (a treaty is also kept under the race's number)
-            set_variable("treaty." + std::to_string(race), v != 0 ? 1 : 0);
+    void set_species_byte(int species, int offset, int v) override {
+        set_variable(named(common::species_field(species, static_cast<unsigned>(offset))), v);
+        if (offset == 8) // (a treaty is also kept under the species's number)
+            set_variable("treaty." + std::to_string(species), v != 0 ? 1 : 0);
     }
-    std::optional<price_row> prices(int race) const override {
+    std::optional<price_row> prices(int species) const override {
         const auto all = doc_.find("prices");
         if (all == doc_.end() || !all->is_object())
             return std::nullopt;
-        const auto found = all->find(std::to_string(race - 2));
+        const auto found = all->find(std::to_string(species - 2));
         if (found == all->end() || !found->is_array() || found->size() != 46)
             return std::nullopt;
         std::array<std::uint8_t, 46> bytes{};
@@ -390,7 +409,7 @@ public:
         return save_file::goal() + raise;
     }
     std::vector<std::string> item_names() const override { return about_names("item_names"); }
-    std::vector<std::string> race_names() const override { return about_names("race_names"); }
+    std::vector<std::string> species_names() const override { return about_names(named("species_names")); }
     bool congratulated() const override { return variable("status.congratulated", 0) != 0; }
     void set_congratulated(bool v) override { set_variable("status.congratulated", v ? 1 : 0); }
 
@@ -401,12 +420,20 @@ public:
     static constexpr std::array<std::size_t, 18> cells_{0, 1, 12, 23, 2, 3, 14, 4, 15, 5, 6, 7, 8, 19, 30, 9, 20, 10};
 
 private:
-    std::vector<std::string> about_names(const char* key) const {
+    std::vector<std::string> about_names(const std::string& key) const {
         std::vector<std::string> out;
         if (const auto about = doc_.find("about"); about != doc_.end() && about->contains(key))
             for (const auto& name : about->at(key))
                 out.push_back(name.is_string() ? name.get<std::string>() : std::string());
         return out;
+    }
+    // A name as this save spells it: version 1 had "race" where "species" now stands. (This holds for the names
+    // used here; going back is not sound for every name.)
+    std::string named(std::string name) const {
+        if (old_names_)
+            if (const auto at = name.find("species"); at != std::string::npos)
+                name.replace(at, 7, "race");
+        return name;
     }
     json& player() { return doc_["entities"][player_]; }
     json& system(int i) { return doc_["entities"][order_[i]]; }
@@ -422,6 +449,7 @@ private:
 
     json doc_;
     bool hyperspeed_ = false;
+    bool old_names_ = false; ///< a save of format version 1
     int player_ = -1;
     std::vector<int> order_; ///< the entity of each system, in the cluster file's order
 };

@@ -10,7 +10,7 @@ enum class role : std::uint8_t {
     text, dim, faint, header, good, warn, bad, off, changed, tier1, tier2, tier3,
     res_radioactive, res_water, res_organic, res_metal, mined, colony_site, colony, ship, course,
     stand_low, stand_mid, stand_high, match, game_ls, game_hs, popup,
-    acc_supplies, acc_engine, acc_spares, acc_systems, acc_races, acc_expedition, acc_plain, count_
+    acc_supplies, acc_engine, acc_spares, acc_systems, acc_species, acc_expedition, acc_plain, count_
 };
 
 enum class glyph {

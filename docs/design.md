@@ -37,12 +37,11 @@ The editor opens a saved game of any of these kinds:
 
 - an original LS `.SAV` (version 1);
 - an original HS `.SAV` (version 3);
-- a port save (JSON) of either game.
+- a port save (JSON) of either game, of format version 1 or 2 (§2.2).
 
 It shows what matters to a player by name: supplies, engine-room components (with tier and working state), spares,
-mining pods, resources, systems and deposits, species (met, treaty, standing) and the conditions of the ending.
-It also shows which species are destroyed and what each trades, without changing either. Inside the program, as in
-`starspeed` and its saves, a species is called a race.
+mining pods, resources, systems and their bodies, species (met, treaty, standing) and the conditions of the ending.
+It also shows which species are destroyed and what each trades, without changing either.
 These can be changed one at a time or with presets. The file is written back with everything else left exactly as
 it was.
 
@@ -105,8 +104,8 @@ name in `original_save::field`. Several of those names are misleading; the meani
 | 19 | kind_group (misnamed) | 1x11 | 1x11 | 854 / 2701 | 1406 / 3253 | 5EC8 | 6324 | the engine room's install selector: for each column, the spare row (tier−1) it fits next |
 | 20 | kind_counts | 1x11 | 1x11 | 865 / 2712 | 1417 / 3264 | 5E58 | 62B4 | the number fitted of each component column |
 | 21 | spares | 2x33 | 2x33 | 876 / 2723 | 1428 / 3275 | 5E64 | 62C0 | spares in the hold: 3 rows (tiers) x 11 columns |
-| 22 | race_records | 29x17 | 29x29 | 942 / 2789 | 1494 / 3341 | 9F4D | far pointer at A33C | species records, from number 2 |
-| 23 | race_records_b | 23x17 | 23x29 | 1435 / 3282 | 2335 / 4182 | ADE2 | far pointer at A33E, +0x349 | counters for each species since matters were last settled |
+| 22 | species_records | 29x17 | 29x29 | 942 / 2789 | 1494 / 3341 | 9F4D | far pointer at A33C | species records, from number 2 |
+| 23 | species_records_b | 23x17 | 23x29 | 1435 / 3282 | 2335 / 4182 | ADE2 | far pointer at A33E, +0x349 | counters for each species since matters were last settled |
 | 24-29 | byte_a..f | 1 each | same | 1826 / 3673 | 3002 / 4849 | 9ED7-9EDB, 9EDE | B045, BA0C, BC33, C33C, C33F, C342 | conversation stages and the like |
 | 30-34 | ship_group_0..4 | 30, 36, 39, 39, 21 | same | 1832 / 3679 | 3008 / 4855 | 538C, 53AA, 53CE, 53F6, 541E | 57E8, 5806, 582A, 5852, 587A | engine-room slots: fitted[n], working[n], hit[n] |
 | 35 | eight_words | 2x8 | 2x8 | 1997 / 3844 | 3173 / 5020 | E3CD | C35B | the 8 panels that ramming can break ("flash") |
@@ -156,7 +155,18 @@ The trailer bytes:
   that resource to the hold.
 - Type 4 is a colony site. **0x14 is a colony that has been founded**, which is what the ending counts.
 
-**System state** (36 bytes for each system): not decoded.
+**System state** (36 bytes for each system). The first 33 are three rows of eleven, one byte for each body:
+
+| bytes | row | values |
+|---|---|---|
+| 0-10 | temperature | 0 too hot, 1 just right, 2 cold, 3 too cold; 255 none |
+| 11-21 | atmosphere | 0 poison, 1 oxygen, 2 thin, 3 none; 255 none |
+| 22-32 | kind of planet | 0 terrestrial, 1 asteroid belt, 2 Jovian, 3 extra star; 255 no planet |
+
+The names are those of the program's star chart (`chart.info_names` in the manifest). In the saves examined only a
+terrestrial planet has a temperature, an atmosphere and a deposit. The port's chart reads bodies 1 to 10 and no
+further, though some systems hold a planet at body 11. Byte 34 is set to 255 when the species of a system has been
+contacted. Bytes 33 and 35 are not known.
 
 ### 2.2 Port save (JSON)
 
@@ -175,7 +185,7 @@ Document shape:
 {
   "cluster": <int, cluster index>,
   "entities": [ { "<component>": ..., ... }, ... ],
-  "format": "starspeed-save",  "version": 1,
+  "format": "starspeed-save",  "version": 2,
   "game": "lightspeed-1990" | "hyperspeed-1991" | "hyperspeed-gog",
   "mods": [ {"id", "version"} ],  "tick": <u64>,
   "ship": { "raw": [167 ints], "kinds": [11], "spares": [33], "flash": [8],
@@ -187,7 +197,7 @@ Components:
 
 | component | fields |
 |---|---|
-| `star_system_info` | `{name, x, y, z, race, kind, header_reserved[4], header_fields[3], trailer[6], index}` |
+| `star_system_info` | `{name, x, y, z, species, kind, header_reserved[4], header_fields[3], trailer[6], index}` |
 | `system_deposits` | `[11]` |
 | `system_state` | `[36]` |
 | `location` | `{system: <entity index>}` |
@@ -203,13 +213,19 @@ Notes:
 - The player is the entity with `player_tag`. Its `variables` hold the game's named variables, among them:
   - `score.total` (the elapsed time), `status.congratulated` and `chart.selected`;
   - `treaty.<n>` for each species number;
-  - `race.<n>.<field>` for the bytes of each species' record (§3.6);
+  - `species.<n>.<field>` for the bytes of each species' record (§3.6);
   - `sav.<block>.<byte>` for the `.SAV` blocks the port does not use itself, kept so that it can export them again.
 - The names of variables come from `games/common/world/world_fields.json`. A save written by an older port may
   hold a variable under the name `raw.<hex address>`; the editor reads and writes it under that name.
 - `ship.raw` is the five slot groups as the game holds them in memory. That is the 165 bytes of blocks 30 to 34
   with one spare byte after group 2 and one after group 3.
 - Components and values the editor does not know are kept and written back.
+
+**Versions.** The document above is version 2. Version 1 differs only in names: where version 2 says "species",
+version 1 says "race" (`star_system_info.race`, the variables `race.<n>.<field>`, `about.race_names`). The editor
+reads both and writes a save in the version it came in, so a version 1 save stays one until the port saves over it.
+To check a version 1 document with the port's reader, a copy of it is first converted with the port's own
+`games::old_names::convert_version_1_save`.
 
 ---
 
@@ -375,30 +391,43 @@ The goal is how many of each resource the expedition asks for:
 - in a port save, `about.resource_goal`, which the port writes. An older port save is worked out: 5 in cluster 1
   and 10 in cluster 2 (HS adds `goal.raise` there); HS asks 9 in cluster 3 and 4 in cluster 4.
 
-A port save also holds `about.item_names` (23, by item number) and `about.race_names` (from number 2), which the
+A port save also holds `about.item_names` (23, by item number) and `about.species_names` (from number 2; `race_names` in version 1), which the
 editor uses in place of the game files.
 
 A port save also has `mining_hold.stock[5]`, the port's own tally of what has been mined. It is not the hold, and
 the editor leaves it alone.
 
-### 3.5 The ship's place, the star systems, surveys and deposits
+### 3.5 The ship's place, the star systems, surveys and bodies
 
 | Field | Key | .SAV | Port |
 |---|---|---|---|
 | Ship Is At | `at` | block 3: the system's index. Blocks 0 to 2 are set to the system's x, y and z | player `location.system`: the system's entity. `ship.space` is set to its x, y, z and `ship.adrift` to false |
 | Course Set To | `course` | block 4: the system's index | player variable `chart.selected`: the index plus 1 |
 | Surveyed | `system.<name>.surveyed` | trailer byte 2 of the system's record | `star_system_info.trailer[2]` |
-| A body's deposit | `system.<name>.deposit.<body>` | the body's byte of the system's deposits | `system_deposits[body−1]` |
+| Planet | `system.<name>.planet.<body>` | state byte 21 + body | `system_state[21 + body]` |
+| Temperature | `system.<name>.planet.<body>.temperature` | state byte body − 1 | `system_state[body − 1]` |
+| Atmosphere | `system.<name>.planet.<body>.atmosphere` | state byte 10 + body | `system_state[10 + body]` |
+| Deposit | `system.<name>.deposit.<body>.type` | the low four bits of the body's deposit byte | `system_deposits[body−1]` |
+| Mining or Colony | `system.<name>.deposit.<body>` | bit 0x10 of the same byte | the same |
 
 - `at` and `course` take a system's name. The ship's position in space is moved with it; otherwise the port would
   take the ship to be adrift between systems.
 - `<name>` is the system's name as the save holds it, in lower case with hyphens: `system.planet-1342.surveyed`.
   When two systems have the same name, the second is `<name>-2`.
-- `<body>` is 1 to 11. Only the bodies that hold a deposit or a colony site are fields.
-- A deposit takes `Not Mined` or `Mined`. A colony site takes `No Colony` or `Colony Founded`. The editor sets or
-  clears the 0x10 bit and never changes the type.
+- `<body>` is 1 to 11, and all eleven have all five fields, whether anything is there or not.
+- **Planet** takes `No Planet`, `Terrestrial`, `Asteroid Belt`, `Jovian` or `Extra Star`. A change to terrestrial
+  sets the temperature to Just Right and the atmosphere to Thin. A change to anything else sets both to 255 and the
+  deposit byte to 0xFF.
+- **Temperature** and **Atmosphere** can be set only on a terrestrial planet.
+- **Deposit** takes `Nothing`, one of the four resources or `Colony Site`. Changing it writes a deposit that has not
+  been mined. A deposit can be added only on a terrestrial planet; one the file holds elsewhere can be changed or
+  removed.
+- **Mining** takes `Not Mined` or `Mined`; for a colony site it is called **Colony** and takes `No Colony` or
+  `Colony Founded`. It sets or clears the 0x10 bit, and can be set only where there is a deposit.
+- Body 11 is given no planet it did not have when the file was read, and no deposit, because the port's chart stops
+  at body 10.
 
-Not offered: the cluster index (another cluster would need another table of systems), a system's name and owner,
+Not offered: the other bytes of the system state, the cluster index (another cluster would need another table of systems), a system's name and owner,
 and whether a system has been taken.
 
 ### 3.6 Species
@@ -408,7 +437,7 @@ A species record is 29 bytes. There is one for each species from number 2: 17 in
 
 | .SAV | Port |
 |---|---|
-| block 22, record r at r × 29 | player variables `race.<n>.<field>`, n being the species' number |
+| block 22, record r at r × 29 | player variables `species.<n>.<field>`, n being the species' number |
 
 | byte | name | meaning | the editor |
 |---|---|---|---|
@@ -470,7 +499,7 @@ Neither shown nor changed:
 - blocks 9, 11 to 13, 17, 23 to 29, 42 to 51 and 53 to 62;
 - the elapsed time (blocks 7 and 8);
 - the trade prices (block 16) and the install selector (block 19);
-- the system state, the header bytes of a system record and its trailer bytes 0, 1, 3, 4 and 5;
+- bytes 33 to 35 of the system state, the header bytes of a system record and its trailer bytes 0, 1, 3, 4 and 5;
 - `kind_counts[10]`;
 - every byte of a species record other than 1, 8 and 10.
 
@@ -492,7 +521,7 @@ steps are the port's own (`campaign::load`):
 | names | id in the manifest | LS DS | HS DS | what they are |
 |---|---|---|---|---|
 | 23 items | `item.name.0` to `.22` | 6C5E | 7280 | the 17 components, DATA CASINGS, FUEL, and the 4 resources. The same in both games |
-| species | `race.name.0` to `.16` (LS), `.28` (HS) | 02EA | 0336 | number 2 onward. HS has the 17 species of LS and 12 more |
+| species | `species.name.0` to `.16` (LS), `.28` (HS) | 02EA | 0336 | number 2 onward. HS has the 17 species of LS and 12 more |
 | systems | none | | | the save itself: the name field of the system record, or `star_system_info.name` |
 
 Which folders are tried is described in the README ("Names"). The first folder that holds the game of the save is
@@ -572,7 +601,8 @@ In the source:
 |---|---|---|
 | Reading a `.SAV` | `formats::parse_sav`, `formats::sav_field_shape` | Used to check the file and to find each block. The file is not written with `formats::write_sav`: the editor changes bytes in the file as it was read |
 | Reading a port save | `save::read_save` with `games::world_serializers()`, into a scratch registry | Used only to check that the port would accept the document. The editor changes the JSON document itself |
-| Variable names | `common::race_field`, `common::variable_address` | The names of a species' bytes, and the older `raw.<hex>` names |
+| Variable names | `common::species_field`, `common::variable_address` | The names of a species' bytes, and the older `raw.<hex>` names |
+| Version 1 port saves | `games::old_names::convert_version_1_save` | Only on the copy given to the reader (§2.2) |
 | The ship | `combat::ship_systems`: `raw`, `kind_counts`, `spares`, `flash`, `fitted_at`, `working_at`, `stamp_at`, `refresh()` | The slot → column map, the order of the slot records and the item → cell table are not public in the port, so the editor has its own copies (`src/model.cpp`, `src/save.h`) |
 | Names | `vfs`, `import::detect_game`, `formats::build_program_image`, `import::shipped_manifest`, `import::extract_content` | §4 |
 | Deposits | the constants of `games/common/survey/survey.h` | |
@@ -625,7 +655,9 @@ Keys:
 | `panels` | §3.2 |
 | `spare.<name>` | §3.3 |
 | `at`, `course` | §3.5 |
-| `system.<name>.surveyed`, `system.<name>.deposit.<body>` | §3.5 |
+| `system.<name>.surveyed` | §3.5 |
+| `system.<name>.planet.<body>`, `.temperature`, `.atmosphere` | §3.5 |
+| `system.<name>.deposit.<body>`, `.type` | §3.5 |
 | `species.<name>.met`, `.treaty`, `.standing`, `.status` (shown only) | §3.6 |
 | `congratulated`, `colony-flag` | §3.7 |
 
@@ -636,7 +668,12 @@ Values:
 - `max`: what `m` gives, or the last of the choices;
 - `yes` and `no` for the fields that take them.
 
-A value the field does not take stops the command before anything is written.
+A value the field does not take, or cannot take as the save stands, stops the command before anything is written.
+Values are set from left to right, so a planet is made before its deposit:
+`system.x.planet.3=terrestrial system.x.deposit.3.type=water`.
+
+`show` leaves out the fields of a body that has nothing to say: `Planet` where there is no planet, and the others
+where they cannot be set.
 
 `show FILE SECTION` takes the section's name as a key: `supplies`, `engine-room`, `spares`, `systems`, `species`,
 `expedition`. The two lines of the Expedition section that are shown only have no key.
@@ -681,7 +718,7 @@ with mode 0644.
 
 - A `.SAV` whose version word is not 1 or 3, or whose size is not what its number of systems and its version
   call for, or whose ship is at a system the cluster does not have.
-- A JSON file that is not a `starspeed-save` document, or is of a version other than 1, or is of another game, or
+- A JSON file that is not a `starspeed-save` document, or is of a version other than 1 or 2, or is of another game, or
   that the port's own reader does not accept, or that has no player or no star systems.
 
 **What `check` reports.** The game itself checks only the version word, so odd values reach it unchecked.
@@ -720,6 +757,10 @@ commands.
    value;
 7. with the game files: the port's own save is unchanged by reading, is edited and written, is loaded by the
    port again, and the save the port writes after that holds the edits.
+
+It also adds, changes and removes planets and deposits, checks what is refused, and gives the result to the port;
+and it makes a version 1 form of the port's save, edits it, and checks that it stays version 1 and that the port
+loads it.
 
 It also checks the rules of proper case on a list of names, and that proper case moves no key.
 
@@ -762,4 +803,6 @@ It also draws the list of saved games at the three sizes and opens one from it.
 11. **Trade rows.** That the row of block 16 for a species is its number less 2 follows the port. It has not been confirmed by
     changing a price and trading in the original.
 12. **Meanings not known:** blocks 11, 13 and 17; blocks 43 to 48 except word_c; block 51; most of the v3-only
-    blocks; trailer bytes 0, 1 and 4; the 36 bytes of system state; `kind_counts[10]` being 15 in HS.
+    blocks; trailer bytes 0, 1 and 4; bytes 33 and 35 of the system state; `kind_counts[10]` being 15 in HS.
+13. **Bodies a game would not make.** The editor keeps to the combinations seen in saves (§2.1), but a planet or
+    deposit it adds has not been tried by playing either original or the port.
