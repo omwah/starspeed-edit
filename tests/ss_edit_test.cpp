@@ -5,6 +5,7 @@
 #include "model.h"
 
 #include "games/common/campaign/campaign.h"
+#include "games/hyperspeed/hyperspeed_extension.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "vfs/vfs.h"
 
@@ -123,6 +124,86 @@ void check_names() {
     }
 }
 
+bool same_trade(const trade_offer& a, const trade_offer& b) {
+    if (a.known != b.known || a.items.size() != b.items.size())
+        return false;
+    for (std::size_t i = 0; i < a.items.size(); ++i)
+        if (a.items[i].name != b.items[i].name || a.items[i].sells != b.items[i].sells ||
+            a.items[i].buys != b.items[i].buys)
+            return false;
+    return true;
+}
+
+// Two races lose every system, one keeping its name on them and one leaving no trace, and a price is changed: the port
+// must agree on who is destroyed, and keep the price.
+void check_species(const std::string& original, const names& n, port& p, const fs::path& dir) {
+    const std::string context = "species";
+    auto first = save_file::parse(original);
+    CHECK(first.has_value(), context);
+    std::vector<int> living;
+    for (int r = 2; r < 2 + race_count(**first); ++r)
+        if (state_of(**first, n, r) == race_state::alive)
+            living.push_back(r);
+    CHECK(living.size() >= 2, context);
+    if (living.size() < 2)
+        return;
+    const int taken = living[0], gone = living[1];
+    std::string bytes = original;
+    for (int i = 0; i < (*first)->systems(); ++i) {
+        const auto record = 4 + 50u * static_cast<std::size_t>(i);
+        const int owner = (*first)->system_race(i);
+        if (owner == taken || owner == gone)
+            bytes[record + 47] = 1;
+        if (owner == gone)
+            bytes[record + 10] = 0;
+    }
+    std::string row;
+    const auto prices = (*first)->prices(taken);
+    CHECK(prices.has_value(), context);
+    row.append(prices->sells.begin(), prices->sells.end());
+    row.append(prices->buys.begin(), prices->buys.end());
+    const auto at = bytes.find(row);
+    CHECK(at != std::string::npos, context);
+    bytes[at + 18] = 77; // (what it charges for fuel)
+
+    auto edited = save_file::parse(bytes);
+    CHECK(edited.has_value(), context);
+    CHECK(state_of(**edited, n, taken) == race_state::destroyed, context);
+    CHECK(state_of(**edited, n, gone) == race_state::destroyed, context);
+    CHECK((*edited)->prices(taken)->sells[18] == 77, context);
+    // Without the game's tables, a race gone without trace is not guessed at.
+    auto bare = n;
+    bare.tables = {};
+    CHECK(state_of(**edited, bare, taken) == race_state::destroyed, context);
+    CHECK(state_of(**edited, bare, gone) == race_state::unknown, context);
+
+    const auto copy = dir / "GONE.SAV", json = dir / "gone.json";
+    spit(copy, bytes);
+    CHECK(p.game->import_original_save(copy).has_value() && p.game->save_to(json).has_value(), context);
+    auto own = save_file::open(json);
+    CHECK(own.has_value(), context);
+    if (!own)
+        return;
+    CHECK(n.tables.presence == p.game->ending_presence(), context);
+    CHECK((*own)->prices(taken).has_value() && (*own)->prices(taken)->sells[18] == 77, context);
+    CHECK(!trade_of(**own, bare, gone).known, context);
+    for (int r = 2; r < 2 + race_count(**own); ++r) {
+        CHECK(state_of(**own, n, r) == state_of(**edited, n, r), context + " " + n.race(r));
+        CHECK(trade_of(**own, n, r).known && same_trade(trade_of(**own, n, r), trade_of(**edited, n, r)),
+              context + " " + n.race(r));
+    }
+    // (Only the later game's account of how things stand is open to a test.)
+    if ((*own)->hyperspeed()) {
+        const auto theirs = starspeed::games::hyperspeed::hyperspeed_extension::ending_state_of_world(*p.game);
+        for (int r = 2; r < 31; ++r) {
+            const auto i = static_cast<std::size_t>(r - 2);
+            const auto state = state_of(**own, n, r);
+            if (theirs.in_cluster[i])
+                CHECK((state == race_state::destroyed) == theirs.expedition.destroyed[i], context + " " + n.race(r));
+        }
+    }
+}
+
 // Every name of a save's fields is in proper case, and its values can still be typed in any case.
 void check_fields(save_file& save, const names& n, const std::string& context) {
     std::set<std::string> keys;
@@ -209,6 +290,7 @@ void try_save(const fs::path& original, const fs::path& dir) {
     CHECK(own.has_value(), context);
     if (!own)
         return;
+    check_species(*text, n, p, dir);
     // It names things without the game's files, as the game does.
     const auto told = names::of(**own, {});
     CHECK(told.from_game && told.items == n.items && told.races == n.races, context);

@@ -122,6 +122,7 @@ public:
         return name;
     }
     int system_race(int i) const override { return data_[record(i) + 10]; }
+    bool system_taken(int i) const override { return data_[record(i) + 47] != 0; }
     bool surveyed(int i) const override { return data_[record(i) + 46] != 0; }
     void set_surveyed(int i, bool v) override { data_[record(i) + 46] = v ? 1 : 0; }
     std::uint8_t deposit(int i, int k) const override { return data_[deposits(i) + k]; }
@@ -139,6 +140,11 @@ public:
     int race_byte(int race, int offset) const override { return data_[race_at(race, offset)]; }
     void set_race_byte(int race, int offset, int v) override {
         data_[race_at(race, offset)] = static_cast<std::uint8_t>(v);
+    }
+    std::optional<price_row> prices(int race) const override {
+        const auto at = at_[F::prices] + 46u * static_cast<std::size_t>(race - 2);
+        auto row = price_row::from_bytes(std::span<const std::uint8_t>(data_).subspan(at, 46));
+        return row ? std::optional(*row) : std::nullopt;
     }
 
     int cluster() const override { return u16(at_[F::last_system_state]); }
@@ -320,6 +326,7 @@ public:
     int systems() const override { return static_cast<int>(order_.size()); }
     std::string system_name(int i) const override { return info(i).value("name", ""); }
     int system_race(int i) const override { return info(i).value("race", 0); }
+    bool system_taken(int i) const override { return info(i)["trailer"][3].get<int>() != 0; }
     bool surveyed(int i) const override { return info(i)["trailer"][2].get<int>() != 0; }
     void set_surveyed(int i, bool v) override { system(i)["star_system_info"]["trailer"][2] = v ? 1 : 0; }
     std::uint8_t deposit(int i, int k) const override {
@@ -356,6 +363,22 @@ public:
         set_variable(common::race_field(race, static_cast<unsigned>(offset)), v);
         if (offset == 8) // (a treaty is also kept under the race's number)
             set_variable("treaty." + std::to_string(race), v != 0 ? 1 : 0);
+    }
+    std::optional<price_row> prices(int race) const override {
+        const auto all = doc_.find("prices");
+        if (all == doc_.end() || !all->is_object())
+            return std::nullopt;
+        const auto found = all->find(std::to_string(race - 2));
+        if (found == all->end() || !found->is_array() || found->size() != 46)
+            return std::nullopt;
+        std::array<std::uint8_t, 46> bytes{};
+        for (std::size_t i = 0; i < bytes.size(); ++i) {
+            if (!(*found)[i].is_number_integer())
+                return std::nullopt;
+            bytes[i] = static_cast<std::uint8_t>((*found)[i].get<int>());
+        }
+        auto row = price_row::from_bytes(bytes);
+        return row ? std::optional(*row) : std::nullopt;
     }
 
     int cluster() const override { return doc_.value("cluster", 1); }

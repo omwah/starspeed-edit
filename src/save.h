@@ -3,6 +3,7 @@
 // and change only what is set: the original's .SAV byte for byte, the port's JSON document value by value.
 #include "core/error.h"
 #include "games/common/combat/ship_systems.h"
+#include "games/common/trade/trade.h"
 
 #include <array>
 #include <cstdint>
@@ -16,6 +17,7 @@
 namespace ss_edit {
 
 using starspeed::games::combat::ship_systems;
+using starspeed::games::trade::price_row;
 template <class T> using result = starspeed::core::result<T>;
 
 enum class supply { fuel, missiles, pods };
@@ -63,6 +65,8 @@ public:
     virtual int systems() const = 0;
     virtual std::string system_name(int i) const = 0;
     virtual int system_race(int i) const = 0;
+    /// Whether the system has been taken from its owners, or left by them.
+    virtual bool system_taken(int i) const = 0;
     virtual bool surveyed(int i) const = 0;
     virtual void set_surveyed(int i, bool value) = 0;
     virtual std::uint8_t deposit(int i, int k) const = 0;
@@ -76,6 +80,9 @@ public:
     /// A byte of a race's record (races 2 and up, offsets 0..28).
     virtual int race_byte(int race, int offset) const = 0;
     virtual void set_race_byte(int race, int offset, int value) = 0;
+    /// What a race sells and buys, if the file holds it: a .SAV holds every race's, a port save only those that
+    /// differ from the program's.
+    virtual std::optional<price_row> prices(int race) const = 0;
 
     /// The names the file itself gives (the port writes them): items by number, races from race 2. Empty if none.
     virtual std::vector<std::string> item_names() const { return {}; }

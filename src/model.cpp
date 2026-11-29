@@ -103,11 +103,41 @@ std::vector<std::string> system_titles(const save_file& save) {
 
 int race_count(const save_file& save) { return save.hyperspeed() ? 29 : 17; }
 
-bool race_here(const save_file& save, int race) {
+race_state state_of(const save_file& save, const names& n, int race) {
+    bool held = false;
     for (int i = 0; i < save.systems(); ++i)
-        if (save.system_race(i) == race)
-            return true;
-    return false;
+        if (save.system_race(i) == race) {
+            if (!save.system_taken(i))
+                return race_state::alive;
+            held = true;
+        }
+    // (A race can lose its last system without trace: only the program's table then says it lived here.)
+    const int clusters = save.hyperspeed() ? 5 : 3, cluster = save.cluster();
+    const auto at = static_cast<std::size_t>((race - 2) * clusters + cluster);
+    const bool listed = cluster >= 0 && cluster < clusters && at < n.tables.presence.size();
+    if (held || (listed && n.tables.presence[at] != 0))
+        return race_state::destroyed;
+    return listed ? race_state::elsewhere : race_state::unknown;
+}
+
+bool race_here(const save_file& save, const names& n, int race) {
+    const auto state = state_of(save, n, race);
+    return state == race_state::alive || state == race_state::destroyed;
+}
+
+trade_offer trade_of(const save_file& save, const names& n, int race) {
+    auto row = save.prices(race);
+    const auto i = static_cast<std::size_t>(race - 2);
+    if (!row && i < n.tables.prices.size())
+        row = n.tables.prices[i];
+    trade_offer out;
+    if (!row)
+        return out;
+    out.known = true;
+    for (std::size_t item = 0; item < row->sells.size() && item < n.items.size(); ++item)
+        if (row->sells[item] != 0 || row->buys[item] != 0)
+            out.items.push_back({n.items[item], row->sells[item], row->buys[item]});
+    return out;
 }
 
 std::vector<std::pair<int, int>> colony_places(const save_file& save) {
@@ -141,7 +171,7 @@ std::string names::race(int r) const {
     if (r == 1)
         return "Human";
     const auto i = static_cast<std::size_t>(r - 2);
-    return i < races.size() ? races[i] : "Race " + std::to_string(r);
+    return i < races.size() ? races[i] : "Species " + std::to_string(r);
 }
 
 std::string names::item(int row, int column) const {
@@ -162,7 +192,7 @@ names names::fallback(bool hyperspeed) {
     for (const char* extra : {"Fuel", "Radioactive", "Water", "Organic", "Metal"})
         out.items.emplace_back(extra);
     for (int r = 2; r < (hyperspeed ? 31 : 19); ++r)
-        out.races.push_back("Race " + std::to_string(r));
+        out.races.push_back("Species " + std::to_string(r));
     return out;
 }
 
@@ -196,6 +226,18 @@ names names::load(bool hyperspeed, const std::vector<fs::path>& dirs) {
                 out.races.push_back(proper_case(*s));
         if (out.items.size() != 23 || out.races.empty())
             continue;
+        if (const auto it = content->blobs.find("ending.presence");
+            it != content->blobs.end() && !it->second.empty())
+            out.tables.presence = it->second.front();
+        if (const auto it = content->blobs.find("trade.price"); it != content->blobs.end())
+            for (const auto& bytes : it->second) {
+                auto row = price_row::from_bytes(bytes);
+                if (!row) {
+                    out.tables.prices.clear();
+                    break;
+                }
+                out.tables.prices.push_back(*row);
+            }
         out.from_game = true;
         out.source = dir.string();
         return out;
@@ -219,6 +261,7 @@ names names::of(const save_file& save, const std::vector<fs::path>& dirs, const 
             out.races.push_back(proper_case(s));
         out.from_game = true;
         out.source = from == &save ? "the saved game" : "another saved game";
+        out.tables = load(save.hyperspeed(), dirs).tables;
         return out;
     }
     return load(save.hyperspeed(), dirs);
@@ -272,7 +315,7 @@ std::optional<int> field::read(const std::string& text) const {
 }
 
 const std::vector<std::string>& sections() {
-    static const std::vector<std::string> list{"Supplies", "Engine Room", "Spares", "Systems", "Races", "Expedition"};
+    static const std::vector<std::string> list{"Supplies", "Engine Room", "Spares", "Systems", "Species", "Expedition"};
     return list;
 }
 
@@ -430,27 +473,34 @@ std::vector<field> fields_of(save_file& save, const names& n) {
         }
     }
 
-    // The races, those that live here first.
+    // The races, those of this cluster first.
     for (const bool wanted : {true, false})
         for (int r = 2; r < 2 + race_count(save); ++r) {
-            if (race_here(save, r) != wanted)
+            if (race_here(save, n, r) != wanted)
                 continue;
             const auto name = n.race(r);
-            const auto key = "race." + slug(name);
+            const auto key = "species." + slug(name);
             const auto about = [&](int aspect, field_kind kind) {
                 out.back().tag = wanted ? "In This Cluster" : "";
                 out.back().kind = kind, out.back().where.race = r, out.back().where.aspect = aspect;
             };
-            pick("Races", name, key + ".met", "Met", no_yes, [s, r] { return s->race_byte(r, 10) != 0 ? 1 : 0; },
+            pick("Species", name, key + ".met", "Met", no_yes, [s, r] { return s->race_byte(r, 10) != 0 ? 1 : 0; },
                  [s, r](int v) { s->set_race_byte(r, 10, v); });
             about(0, field_kind::yes_no);
-            pick("Races", name, key + ".treaty", "Treaty Signed", no_yes,
+            pick("Species", name, key + ".treaty", "Treaty Signed", no_yes,
                  [s, r] { return s->race_byte(r, 8) != 0 ? 1 : 0; }, [s, r](int v) { s->set_race_byte(r, 8, v); });
             about(1, field_kind::yes_no);
-            number("Races", name, key + ".standing", "Standing", 24, 12, [s, r] { return s->race_byte(r, 1); },
-                   [s, r](int v) { s->set_race_byte(r, 1, v); }, "What a standing means is the race's own");
+            number("Species", name, key + ".standing", "Standing", 24, 12, [s, r] { return s->race_byte(r, 1); },
+                   [s, r](int v) { s->set_race_byte(r, 1, v); }, "Each species judges it differently");
             out.back().scale = 24;
             about(2, field_kind::number);
+            field state;
+            state.section = "Species", state.group = name, state.key = key + ".status", state.label = "Status";
+            state.kind = field_kind::status;
+            state.choices = {{0, "Alive"}, {1, "Destroyed"}, {2, "Not Here"}, {3, "Unknown"}};
+            state.get = [s, &n, r] { return static_cast<int>(state_of(*s, n, r)); };
+            out.push_back(std::move(state));
+            about(3, field_kind::status);
         }
 
     // The expedition's end.
@@ -485,7 +535,7 @@ const std::vector<preset>& presets() {
         {"spares", "Stock Spares", "At least 10 of every spare and of data casings.", false, {0, 2}},
         {"god", "Everything for the Ship", "Full supplies, best ship and stocked spares.", false, {0, 1, 2}},
         {"survey", "Survey Every System", "All systems marked surveyed.", false, {3}},
-        {"friend", "Befriend a Race",
+        {"friend", "Befriend a Species",
          "Met, treaty signed, standing 12. Whether it trades is up to its talk.", true, {4}},
         {"ending", "Near the Ending", "Resource goals met, a colony founded, a mining pod in hand.", false, {0, 3, 5}},
     };
@@ -543,7 +593,7 @@ result<std::vector<std::string>> apply_preset(save_file& save, const names& n, c
             save.set_surveyed(i, true);
     } else if (id == "friend") {
         if (race < 2 || race >= 2 + race_count(save))
-            return fail(errc::invalid, "which race?");
+            return fail(errc::invalid, "which species?");
         save.set_race_byte(race, 10, 1);
         save.set_race_byte(race, 8, 1);
         save.set_race_byte(race, 1, 12);

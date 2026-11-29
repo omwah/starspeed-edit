@@ -230,7 +230,7 @@ void random_keys(const fs::path& original, const fs::path& dir) {
     std::mt19937 dice(7);
     std::vector<int> keys{key::up, key::down, key::left, key::right, key::page_up, key::page_down, key::home, key::end,
                           key::enter, key::escape, key::tab, key::backtab, key::backspace};
-    for (const char c : std::string("123456+-+-[] m0rac/nNpuUwR?qyhjklgGfe5 "))
+    for (const char c : std::string("123456+-+-[] m0rac/nNpuUwR?qyhjklgGfe5 t5t"))
         keys.push_back(c);
     for (int i = 0; i < 30000 && !e.done(); ++i) {
         // (Quitting ends the run, so a "y" is not given to the question.)

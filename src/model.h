@@ -9,12 +9,21 @@
 
 namespace ss_edit {
 
+/// What else is read from the game files: tables of the program that no saved game holds whole.
+struct game_tables {
+    /// Which races live in which cluster: a byte for each cluster, for each race from race 2. Empty if not read.
+    std::vector<std::uint8_t> presence;
+    /// What each race sells and buys in a new game, from race 2. Empty if not read.
+    std::vector<price_row> prices;
+};
+
 /// The names of things, read from the player's own game files where they can be found.
 struct names {
     std::vector<std::string> items;  ///< 17 components, data casings, fuel, 4 resources
     std::vector<std::string> races;  ///< from race 2
     bool from_game = false;
     std::string source;              ///< the folder or file they came from
+    game_tables tables;              ///< from the game files, wherever the names came from
     std::string race(int r) const;
     /// The component of a spare row and column.
     std::string item(int row, int column) const;
@@ -22,7 +31,7 @@ struct names {
     /// The names of the first of `dirs` that holds the game wanted, else the fallback.
     static names load(bool hyperspeed, const std::vector<std::filesystem::path>& dirs);
     /// The names the saved game gives, otherwise those of `other` (a save of the same game), otherwise those `load`
-    /// finds.
+    /// finds. The tables come from `dirs` in every case.
     static names of(const save_file& save, const std::vector<std::filesystem::path>& dirs,
                     const save_file* other = nullptr);
 };
@@ -49,7 +58,7 @@ struct field_place {
     int body = -1;        ///< deposits: 0..10
     int resource = -1;    ///< resources and deposits: 0..3, or 4 for a colony site
     int race = -1;        ///< races: 2 and up
-    int aspect = -1;      ///< races: 0 met, 1 treaty, 2 standing
+    int aspect = -1;      ///< races: 0 met, 1 treaty, 2 standing, 3 status
 };
 
 struct field {
@@ -97,8 +106,24 @@ std::vector<std::string> problems(const save_file& save);
 
 /// The systems' names as shown: proper case, a number on a second of the same name.
 std::vector<std::string> system_titles(const save_file& save);
-/// Whether a race has a system in this cluster.
-bool race_here(const save_file& save, int race);
+/// How a race fares in this cluster. It is alive while it has a system not taken. `unknown` is for a race the save
+/// shows no system of, when the game files are not there to say whether it ever lived here.
+enum class race_state { alive, destroyed, elsewhere, unknown };
+race_state state_of(const save_file& save, const names& names, int race);
+/// Whether a race is of this cluster: alive or destroyed in it.
+bool race_here(const save_file& save, const names& names, int race);
+
+struct trade_item {
+    std::string name;
+    int sells = 0; ///< what the race charges for its own; 0: it does not sell it
+    int buys = 0;  ///< what it pays for the player's; 0: it does not buy it
+};
+/// What a race sells and buys, by the standard prices (some talks offer their own).
+struct trade_offer {
+    bool known = false;            ///< false: the save lacks the prices and the game files were not read
+    std::vector<trade_item> items; ///< those it sells or buys, in the game's order
+};
+trade_offer trade_of(const save_file& save, const names& names, int race);
 /// The colonies founded, as (system, body).
 std::vector<std::pair<int, int>> colony_places(const save_file& save);
 std::string ship_system_name(int ship_system);

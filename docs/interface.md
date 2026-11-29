@@ -42,11 +42,11 @@ The saved game in the pictures is a Hyperspeed `.SAV` with a few values changed 
 2. **A place has a colour; a state has a colour; the two never share a spot.** Each of the six sections has an
    accent. It is used only for that section's chrome: its tab, the border and title of its focused pane, its
    cursor cell and the keys in the key bar. State colours (working, damaged, changed and so on) are used only
-   inside the data. So a pink border always means "Races" and a red word always means "bad".
+   inside the data. So a pink border always means "Species" and a red word always means "bad".
 3. **Colour is never alone.** Every state also has a sign or a word (`▒▒□ Not Working`, `•` for changed,
    `● Yes`). The interface is complete in one colour and in plain ASCII.
 4. **Each section is laid out for its data.** Gauges for supplies, a board and a table for the engine room, a
-   grid for spares, list and detail for systems, a table for races, a checklist for the expedition.
+   grid for spares, list and detail for systems, a table for species, a checklist for the expedition.
 5. **One cursor, and you can see what a key will change.** The row has a pointer (`►`), the exact cell is in
    reverse video, and the line above the messages names the field, its command-line key, its range and what the
    file holds.
@@ -89,7 +89,7 @@ Most of what the editor does will be familiar from other terminal programs.
 
 ```text
 row 0        header bar     file │ game │ format │ cluster │ where the ship is            change count
-row 1        tab row        1 Supplies  2 Engine Room  3 Spares  4 Systems  5 Races  6 Expedition
+row 1        tab row        1 Supplies  2 Engine Room  3 Spares  4 Systems  5 Species  6 Expedition
 rows 2..H-4  body           the section's own layout (25 rows at 100 × 30; 19 rows at 80 × 24)
 row H-3      field line     command-line key │ what the file holds │ range or choices │ note
 row H-2      message line   what just happened, or the Find prompt
@@ -108,7 +108,7 @@ row H-1      key bar        the keys that work here
   short summary at the right (`8 of 13 Working`, `1–20 of 29 ▼`).
 - **The gutter.** The first two columns inside a box. Column one is the pointer: `►` in the pane with the
   keyboard, `»` in a pane without it. Column two is `•` when the row's value differs from the file. Rows with
-  several values (Races, Spares) put the `•` inside each cell instead.
+  several values (Species, Spares) put the `•` inside each cell instead.
 - **Field line.** For the field under the cursor: its command-line key (the one `ss-edit set FILE key=value`
   takes), `Was …` if it differs from the file, then `0 to 99` or `Takes A · B · C`, then the field's note. A line
   that can only be read says `Shown Only`. For a row that is not a field it is a one-line summary. What does not
@@ -156,7 +156,7 @@ Used only for chrome (principle 2).
 | Engine Room | `acc_engine` | 173 `#d7875f` | 130 `#af5f00` | yellow |
 | Spares | `acc_spares` | 141 `#af87ff` | 92 `#8700d7` | magenta |
 | Systems | `acc_systems` | 75 `#5fafff` | 26 `#005fd7` | blue |
-| Races | `acc_races` | 211 `#ff87af` | 162 `#d70087` | red |
+| Species | `acc_races` | 211 `#ff87af` | 162 `#d70087` | red |
 | Expedition | `acc_expedition` | 149 `#afd75f` | 64 `#5f8700` | green |
 | Presets, the list of saved games, other popups | `acc_plain` | 252 `#d0d0d0` | 238 `#444444` | default |
 
@@ -216,7 +216,7 @@ Every role, with the sign or word that goes with it (never colour alone). The nu
 
 Notes on the choices:
 
-- **Standing has no good and bad end.** What a standing means is each race's own, so a scale from red to green
+- **Standing has no good and bad end.** What a standing means is each species' own, so a scale from red to green
   would mislead. The three roles are one hue growing stronger: more standing, more ink.
 - **Tiers** follow the quality colours of inventory screens (plain, blue, purple). The pips say the same.
 - **Gauges.** The filled part is: fuel in `good` at half or more, `warn` under half, `bad` under a fifth; a
@@ -285,7 +285,7 @@ case.
 
 | Kind of text | Case | Examples |
 |---|---|---|
-| Names from the game (components, races, resources, star systems) | Proper case | `Fast Burner`, `Blepharisma`, `Hot System 1` |
+| Names from the game (components, species, resources, star systems) | Proper case | `Fast Burner`, `Blepharisma`, `Hot System 1` |
 | The editor's own names: sections, groups, field labels, column headings, box titles, popup titles, preset names | Proper case | `Engine Room`, `Resources in the Hold`, `Ship Is At`, `Repair the Ship` |
 | Values that are words | Proper case | `Yes`, `No`, `Empty`, `Damaged`, `Not Mined`, `Colony Founded`, `None`, `No One` |
 | Key-bar labels, header and tab text, short status words | Proper case | `By Ten`, `3 Not Written`, `8 of 13 Working` |
@@ -349,9 +349,9 @@ Names the editor makes itself:
 |---|---|
 | A slot | The kind of component and a number: `Burner 1`, `Secondary 2` |
 | A second star system of the same name | The name and a number: `Cold System 1 #2` |
-| The owner of a system that no race owns | `Human`, `No One` |
+| The owner of a system that no species owns | `Human`, `No One` |
 | The ship's systems | `Thruster Bay`, `Screen Generators`, `Blaster Turret Bay`, `Spindrive`, `Main Gun` |
-| Without the game files | `Burner Tier 2`, `Race 7` |
+| Without the game files | `Burner Tier 2`, `Species 7` |
 
 ### 6.4 Keys and typed values do not depend on case
 
@@ -360,7 +360,7 @@ Names the editor makes itself:
   made from `Fast Burner` are the same: `spare.fast-burner`.
 - Values are compared the same way, so `slot.gun.4=damaged`, `=Damaged`, `=DAMAGED`, `=fast-burner` and
   `="Fast Burner"` all work, as do `yes`, `no`, `max` and numbers.
-- `show FILE engine-room` finds the section `Engine Room`, and `--race fel` finds `Fel`, in the same way.
+- `show FILE engine-room` finds the section `Engine Room`, and `--species fel` finds `Fel`, in the same way.
 
 ---
 
@@ -372,7 +372,7 @@ Two boxes of gauge rows. One cursor runs through both; the box holding it has th
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
- [1 Supplies•]  2 Engine Room•   3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+ [1 Supplies•]  2 Engine Room•   3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─[Ship]───────────────────────────────────────────────────────────────────────────────────────────┐
 │  Supply              Held  Against What the Base Gives         Note                              │
 │  Fuel                 500  ██████████████████████████████      500 is full                       │
@@ -431,7 +431,7 @@ cursor is in, as a table.
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─ Ship Systems ─────────────────┐┌─[Blaster Turret Bay]───────────────────────────────────────────┐
 │ •Thruster Bay                  ││  Slot             Fitted                 Tier   State          │
 │  ■■ ■■ ■■ ■■■■           10/10 ││  Blaster 1        Normal Blaster         ■□     Working        │
@@ -495,7 +495,7 @@ Broken Panels is the board's last row. With the cursor on it the right box becom
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─ Ship Systems ─────────────────┐┌─[Panels Broken by Ramming]─────────────────────────────────────┐
 │ •Thruster Bay                  ││                                                                │
 │  ■■ ■■ ■■ ■■■■           10/10 ││► Broken Panels   [None]                                        │
@@ -532,7 +532,7 @@ With the keyboard on the board:
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─[Ship Systems]─────────────────┐┌─ Blaster Turret Bay ───────────────────────────────────────────┐
 │ •Thruster Bay                  ││  Slot             Fitted                 Tier   State          │
 │  ■■ ■■ ■■ ■■■■           10/10 ││  Blaster 1        Normal Blaster         ■□     Working        │
@@ -571,7 +571,7 @@ A save with no ship:
 
 ```text
  slot2.json │ Hyperspeed │ Port Save │ Cluster 1 │ At Broodmaster Colony 1               No Changes 
-  1 Supplies   [2 Engine Room ]  3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+  1 Supplies   [2 Engine Room ]  3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─[Engine Room]────────────────────────────────────────────────────────────────────────────────────┐
 │                                                                                                  │
 │                                                                                                  │
@@ -612,7 +612,7 @@ count and a small bar that is full at 10 (what `m` and the preset Stock Spares g
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 1 Not Written 
-  1 Supplies    2 Engine Room   [3 Spares•]  4 Systems    5 Races    6 Expedition        p Presets  
+  1 Supplies    2 Engine Room   [3 Spares•]  4 Systems    5 Species    6 Expedition        p Presets
 ┌─[Spares in the Hold]─────────────────────────────────────────────────────────────────────────────┐
 │ Tier 1  ■□□                     Tier 2  ■■□                     Tier 3  ■■■                      │
 │                                                                                                  │
@@ -664,7 +664,7 @@ place and course, then the chosen system's fields. The strip of eleven character
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies    2 Engine Room    3 Spares   [4 Systems•]  5 Races    6 Expedition        p Presets  
+  1 Supplies    2 Engine Room    3 Spares   [4 Systems•]  5 Species    6 Expedition        p Presets
 ┌─ Systems of Cluster 1 ─────────────────────────────────────┐┌─ The Ship ─────────────────────────┐
 │  System                  Owner       Ship     S Bodies     ││ ▲ At     Broodmaster Home          │
 │  Home Base               Human                ● ···········││•→ Course Fel Colony                │
@@ -721,7 +721,7 @@ With the keyboard in the list:
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies    2 Engine Room    3 Spares   [4 Systems•]  5 Races    6 Expedition        p Presets  
+  1 Supplies    2 Engine Room    3 Spares   [4 Systems•]  5 Species    6 Expedition        p Presets
 ┌─[Systems of Cluster 1]─────────────────────────────────────┐┌─ The Ship ─────────────────────────┐
 │  System                  Owner       Ship     S Bodies     ││ ▲ At     Broodmaster Home          │
 │  Home Base               Human                ● ···········││•→ Course Fel Colony                │
@@ -763,61 +763,103 @@ With the keyboard in the list:
 
 The box `The Ship` is not a place for the cursor. It reports the two fields; `a` and `c` set them.
 
-### 7.5 Races
+### 7.5 Species
 
-A table: a race on each row, three cells to change. The races that have a system in this cluster come first, under
-a rule.
+A table: a species on each row, its status and three cells to change. The species of this cluster come first, under
+a rule; the second rule says `Others` in place of `Elsewhere` when the status of some is unknown.
 
 ```text
- GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 2 Not Written 
-  1 Supplies    2 Engine Room    3 Spares    4 Systems   [5 Races•]  6 Expedition        p Presets  
-┌─[Races]──────────────────────────────────────────────────────────────────────────────────────────┐
-│  Race           Met       Treaty   Standing   1    ·     12    ·    24                           │
+ GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Home Base                  • 1 Not Written 
+  1 Supplies    2 Engine Room    3 Spares    4 Systems    5 Species•   6 Expedition      p Presets  
+┌─ Species ────────────────────────────────────────────────────────────────────────────────────────┐
+│  Species        Status     Met     Treaty Standing 1    ·     12    ·    24                      │
 │ ── In This Cluster · 6 ───────────────────────────────────────────────────────────────────────── │
-│  Broodmaster    ● Yes     ○ No        24      ████████████████████████                           │
-│  Cicisbeo       ● Yes     ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
-│  Didinium       ● Yes     ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
-│► Fel            ● Yes    •● Yes    [ •18]     ██████████████████░░░░░░                           │
-│  Lutin          ● Yes     ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
-│  Stentor        ● Yes     ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
+│  Broodmaster    Alive      ● Yes   ○ No       15   ███████████████░░░░░░░░░                      │
+│  Cicisbeo       Alive      ○ No    ○ No       18   ██████████████████░░░░░░                      │
+│  Didinium       Alive      ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
+│► Fel            Alive      ● Yes   ○ No      •18   ██████████████████░░░░░░                      │
+│  Lutin          Alive      ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
+│  Stentor        Alive      ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
 │ ── Elsewhere · 23 ────────────────────────────────────────────────────────────────────────────── │
-│  Acari          ○ No      ○ No         4      ████░░░░░░░░░░░░░░░░░░░░                           │
-│  Athdalde       ○ No      ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
-│  Automata       ○ No      ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
-│  Balathide      ○ No      ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
-│  Dacians        ○ No      ○ No        16      ████████████████░░░░░░░░                           │
-│  Dignee         ○ No      ○ No        12      ████████████░░░░░░░░░░░░                           │
-│  Halicot        ○ No      ○ No         9      █████████░░░░░░░░░░░░░░░                           │
-│  Jot            ○ No      ○ No         2      ██░░░░░░░░░░░░░░░░░░░░░░                           │
-│  Monad          ○ No      ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
-│  Venge          ○ No      ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
-│  Vorticella     ○ No      ○ No        24      ████████████████████████                           │
-│  Blepharisma    ○ No      ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
-│  Humans         ○ No      ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
-│  Vitagen        ○ No      ○ No         1      █░░░░░░░░░░░░░░░░░░░░░░░                           │
+│  Acari          Not Here   ○ No    ○ No        4   ████░░░░░░░░░░░░░░░░░░░░                      │
+│  Athdalde       Not Here   ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
+│  Automata       Not Here   ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
+│  Balathide      Not Here   ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
+│  Dacians        Not Here   ○ No    ○ No       16   ████████████████░░░░░░░░                      │
+│  Dignee         Not Here   ○ No    ○ No       12   ████████████░░░░░░░░░░░░                      │
+│  Halicot        Not Here   ○ No    ○ No        9   █████████░░░░░░░░░░░░░░░                      │
+│  Jot            Not Here   ○ No    ○ No        2   ██░░░░░░░░░░░░░░░░░░░░░░                      │
+│  Monad          Not Here   ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
+│  Venge          Not Here   ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
+│  Vorticella     Not Here   ○ No    ○ No       30   ████████████████████████                      │
+│  Blepharisma    Not Here   ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
+│  Humans         Not Here   ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
+│  Vitagen        Not Here   ○ No    ○ No        0   ░░░░░░░░░░░░░░░░░░░░░░░░                      │
 └─────────────────────────────────────────────────────────────────────────────────── 1–20 of 29 ▼ ─┘
- race.fel.standing │ Was 12 │ 0 to 24 │ What a standing means is the race's own                     
+ species.fel.standing │ Was 12 │ 0 to 24 │ Each species judges it differently                       
                                                                                                     
- ↑↓←→ Move  +/- Change  [ ] By Ten  Space Yes/No  Enter Type  / Find  u Undo  w Write  q Quit       
+ ↑↓←→ Move  +/- Change  t Trade  Space Yes/No  Enter Type  / Find  u Undo  w Write  q Quit          
 ```
+
+`t` shows what the species under the cursor sells and buys, in place of the table; `t` or `Esc` brings the table
+back. `↑ ↓` still move from species to species. Nothing on this page can be changed.
+
+```text
+ GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Home Base                  • 1 Not Written 
+  1 Supplies    2 Engine Room    3 Spares    4 Systems    5 Species•   6 Expedition      p Presets  
+┌─ Trade · Fel · Alive ────────────────────────────────────────────────────────────────────────────┐
+│  Item                   Sells  Buys              Item                   Sells  Buys              │
+│  Turbine                    2     1              Cody Targeter              ·     3              │
+│  Normal Burner              ·     3              Hickock Targeter           ·     1              │
+│  Maneuverable Burner        ·     1              Oakley Targeter            ·     1              │
+│  Fast Burner                ·     1              Vespucci Navigator         ·     4              │
+│  Accelerator                2     1              Magellan Navigator         ·     1              │
+│  Normal Blaster             ·     2              Data Casings               ·     1              │
+│  High Energy Blaster        ·     1              Fuel                       1     ·              │
+│  Normal Secondary           3     1              Radioactive                ·     2              │
+│  Neutron Secondary          ·     1              Water                      2     ·              │
+│  Radiator                   ·     1              Organic                    ·     3              │
+│  Linkage                    ·     2              Metal                      ·     2              │
+│  Converter                  3     1                                                              │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│  Standard prices. Some talks offer their own.                                                    │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+ Trade │ Shown Only │ t Goes Back to the Table                                                      
+                                                                                                    
+ ↑↓ Another Species  t Table  u Undo  w Write  q Quit                                               
+```
+
+A `·` stands where the species does not sell or does not buy the item. Only the items it trades are listed. When the
+prices are not known, the page says so and how to see them. From a body of 30 rows (a window of 35) the table and
+the trade box are shown together, the box 16 rows at the bottom, and `t` is not needed.
 
 | Element | Role |
 |---|---|
 | Tab, border, title, `►`, cursor cell `[ •18]`, key-bar keys | `acc_races` |
 | Rules and their words (`In This Cluster · 6`) | `faint` line, `dim` words |
-| Race names | `text`, bold for those in this cluster |
+| Species names | `text`, bold for those in this cluster |
+| `Alive`, `Destroyed`, `Not Here`, `Unknown` | `good`, `bad` bold, `dim`, `warn` |
 | `● Yes` / `○ No` | `good` / `off` |
 | Standing number and bar | `stand_low`, `stand_mid` (9 to 16), `stand_high` (17 to 24) |
 | Empty part of the bar; the scale `1 · 12 · 24` | `faint`; `dim` |
 | `•` inside a cell | `changed` |
 | `1–20 of 29 ▼` | `dim` |
+| Items and prices; `·`; headings and the note | `text`; `faint`; `dim` |
 
 The bar has one cell for each point of standing.
 
-Keys: `↑ ↓` move a race; `← →` move between Met, Treaty and Standing, and the column is kept when moving up and
+Keys: `↑ ↓` move a species; `← →` move between Met, Treaty and Standing, and the column is kept when moving up and
 down. `Space` flips Met or Treaty; on Standing it does nothing. `+ -` change Standing by one and flip the other
 two; `[ ]` change Standing by ten. `Enter` types a number, or opens the choice of Yes and No. `m` is Yes, or 12.
-`0` is No, or 0. The cursor skips the rules. The list scrolls, and the bottom edge says where it is.
+`0` is No, or 0. The cursor skips the rules and the status. The list scrolls, and the bottom edge says where it is.
 
 ### 7.6 Expedition
 
@@ -826,7 +868,7 @@ fields that belong here; the bottom box says what the game will do, in sentences
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 1 Not Written 
-  1 Supplies    2 Engine Room    3 Spares    4 Systems    5 Races   [6 Expedition•]      p Presets  
+  1 Supplies    2 Engine Room    3 Spares    4 Systems    5 Species   [6 Expedition•]      p Presets
 ┌─ Resource Goals ─────────────────────────────────────────────────────────────────────────────────┐
 │  Goals Met         2 of 4  ███████████████░░░░░░░░░░░░░░░                                        │
 │                                                                                                  │
@@ -886,7 +928,7 @@ ending comes on arriving at a colony: travel to one.` The last line is always th
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─ Ship Systems ─────────────────┐┌─[Blaster Turret Bay]───────────────────────────────────────────┐
 │ •Thruster Bay                  ││  Slot             Fitted                 Tier   State          │
 │  ■■ ■■ ■■ ■■■■           10/10 ││  Blaster 1        Normal Blaster         ■□     Working        │
@@ -900,7 +942,7 @@ ending comes on arriving at a colony: travel to one.` The last line is always th
 │  Spindrive ║    Stock Spares               1 3                                     ║pty          │
 │  ■■■■■■ ■■■║ ► [Everything for the Ship]   1 2 3                                   ║pty          │
 │            ║    Survey Every System        4                                       ║t Working    │
-│  Main Gun  ║    Befriend a Race            5                                       ║rking        │
+│  Main Gun  ║    Befriend a Species         5                                       ║rking        │
 │  ■■ ■ ■ ■ ■║    Near the Ending            1 4 6                                   ║rking        │
 │            ║ ───────────────────────────────────────────────────────────────────── ║             │
 │  Broken Pan║ Full supplies, best ship and stocked spares.                          ║             │
@@ -928,11 +970,11 @@ ending comes on arriving at a colony: travel to one.` The last line is always th
 The list shows names only. The description of the one under the cursor is below the rule. `Enter` applies the
 preset; `Esc`, `q` or `p` closes the popup.
 
-`Befriend a Race` then asks which race:
+`Befriend a Species` then asks which species:
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies•   2 Engine R╔═ Befriend a Race: Which Race? ═══════════════╗edition        p Presets  
+  1 Supplies•   2 Engine R╔═ Befriend a Species: Which Species? ═════════╗edition        p Presets  
 ┌─ Ship Systems ──────────║ Find: l_                                     ║─────────────────────────┐
 │ •Thruster Bay           ║                                              ║   Tier   State          │
 │  ■■ ■■ ■■ ■■■■          ║ ► [Fel]            In This Cluster           ║   ■□     Working        │
@@ -964,13 +1006,13 @@ preset; `Esc`, `q` or `p` closes the popup.
 ```
 
 Typing narrows the list to the names that hold what was typed, in any case (here `l`). `Backspace` widens it
-again. The races of this cluster come first and are marked.
+again. The species of this cluster come first and are marked.
 
 After a preset is applied, the editor shows what it did:
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 6 Not Written 
-  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Races    6 Expedition•       p Presets  
+  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Species    6 Expedition•       p Presets
 ┌─ Ship Systems ─────────────────┐┌─[Blaster Turret Bay]───────────────────────────────────────────┐
 │ •Thruster Bay                  ││  Slot             Fitted                 Tier   State          │
 │  ■■ ■■ ■■ ■■■■           10/10 ││  Blaster 1        Normal Blaster         ■□     Working        │
@@ -1010,7 +1052,7 @@ the Ending applied. Press w to write it.` A preset that finds nothing to change 
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
- [1 Supplies•]  2 Engine Room•   3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+ [1 Supplies•]  2 Engine Room•   3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─[Ship]───────────────────────────────────────────────────────────────────────────────────────────┐
 │  Supply              Held  Against What the Base Gives         Note                              │
 │  Fuel                 500  ██████████████████████████████      500 is full                       │
@@ -1050,7 +1092,7 @@ right:
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
- [1 Supplies•]  2 Engine Room•   3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+ [1 Supplies•]  2 Engine Room•   3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─[Ship]───────────────────────────────────────────────────────────────────────────────────────────┐
 │  Supply              Held  Against What the Base Gives         Note                              │
 │  Fuel                 500  ██████████████████████████████      500 is full                       │
@@ -1085,7 +1127,7 @@ right:
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─ Ship Systems ─────────────────┐┌─[Thruster Bay]─────────────────────────────────────────────────┐
 │»•Thruster Bay                  ││  Slot             Fitted                 Tier   State          │
 │  ■■ ■■ ■■ ■■■■           10/10 ││  Secondary 1      Normal Secondary       ■□     Working        │
@@ -1127,7 +1169,7 @@ Find marks and jumps. It does not hide rows, so every layout stays as it is.
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies•  [2 Engine Room 8•]  3 Spares 1    4 Systems    5 Races    6 Expedition               
+  1 Supplies•  [2 Engine Room 8•]  3 Spares 1    4 Systems    5 Species    6 Expedition             
 ┌─ Ship Systems ─────────────────┐┌─[Blaster Turret Bay]───────────────────────────────────────────┐
 │ •Thruster Bay                  ││  Slot             Fitted                 Tier   State          │
 │  ■■ ■■ ■■ ■■■■           10/10 ││  Blaster 1        Normal Blaster         ■□     Working        │
@@ -1162,7 +1204,7 @@ Find marks and jumps. It does not hide rows, so every layout stays as it is.
   the place where the search began. The label of every row that matches is drawn in `match`; rows that do not
   match are drawn `dim`.
 - A row matches if the typed text is part of its group, label or present value, compared as keys are (6.4). So
-  `link` finds the Linkage slots and the Linkage spare, and `fel` finds a race and two systems.
+  `link` finds the Linkage slots and the Linkage spare, and `fel` finds a species and two systems.
 - While a find is active, each tab with matches shows their number after its name (from 100 columns; the message
   line has the numbers at any width). `Tab` goes to the next section that has a match. `↑ ↓` go to the previous
   and next match.
@@ -1176,7 +1218,7 @@ Find marks and jumps. It does not hide rows, so every layout stays as it is.
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─ Ship Systems ─────────────────┐┌─[Blaster Turret Bay]───────────────────────────────────────────┐
 │ •Thruster Bay                  ││  Slot             Fitted                 Tier   State          │
 │  ■■ ■■ ■■ ■■■■           10/10 ││  Blaster 1        Normal Blaster         ■□     Working        │
@@ -1219,7 +1261,7 @@ If the file changed on disk after it was opened:
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─ Ship Systems ─────────────────┐┌─[Blaster Turret Bay]───────────────────────────────────────────┐
 │ •Thruster Bay                  ││  Slot             Fitted                 Tier   State          │
 │  ■■ ■■ ■■ ■■■■           10/10 ││  Blaster 1        Normal Blaster         ■□     Working        │
@@ -1257,7 +1299,7 @@ what is there now.` The title is in `warn`.
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 3 Not Written 
-  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Races    6 Expedition        p Presets  
+  1 Supplies•  [2 Engine Room•]  3 Spares    4 Systems    5 Species    6 Expedition        p Presets
 ┌─ Ship Systems ─────────────────┐┌─[Blaster Turret Bay]───────────────────────────────────────────┐
 │ •Thruster Bay                  ││  Slot             Fitted                 Tier   State          │
 │  ■■ ■■ ■■ ■■■■           10/10 ││  Blaster 1        Normal Blaster         ■□     Working        │
@@ -1313,13 +1355,13 @@ what is there now.` The title is in `warn`.
 │  ■■ ■ ■ ■ ║   0                   Zero, empty, no                                    ║ing        │
 │           ║   r                   Back to what the file holds                        ║           │
 │  Broken Pa║   a  c                Systems: ship here, course here                    ║           │
-│           ║                                                                          ║           │
-│  ■■□ Tier ║ File                                                                     ║           │
-│  ▒▒□ Fitte║   w                   Write (shows the changes first)                    ║           │
-│  ×   Damag║   u   U               Undo, redo                                         ║           │
+│           ║   t                   Species: what it trades                            ║           │
+│  ■■□ Tier ║                                                                          ║           │
+│  ▒▒□ Fitte║ File                                                                     ║           │
+│  ×   Damag║   w                   Write (shows the changes first)                    ║           │
+│           ║   u   U               Undo, redo                                         ║           │
 │           ║   p                   Presets                                            ║           │
 │           ║   q                   Quit                                               ║           │
-│           ║   Ctrl-L              Draw the screen again                              ║           │
 └───────────║                                                                          ║3 Working ─┘
  slot.blaste║ Up/Down Scroll   Esc Close                                               ║            
             ╚═══════════════════════════════════════════════════════════════════════▼══╝            
@@ -1417,13 +1459,13 @@ The smallest size at which the editor works. The body is 19 rows.
 - **Spares:** cells of 26 with no bars, and no blank lines between rows.
 - **Systems:** the left box is 43 wide with no Owner column and only the sign in the Ship column; no legend; the
   list scrolls.
-- **Races:** unchanged.
+- **Species:** unchanged; `t` shows the trade page.
 - **Expedition:** gauges 20 wide; the three boxes are 8, 6 and 5 rows.
 - **Popups:** never wider or taller than the screen less 2; their lists scroll.
 
 ```text
  GAME1.SAV │ Hyperspeed │ At Broodmaster Home                   • 3 Not Written 
-  1 Supplies• [2 Engine Room•] 3 Spares   4 Systems   5 Races   6 Expedition    
+  1 Supplies• [2 Engine Room•] 3 Spares   4 Systems   5 Species   6 Expedition  
 ┌─ Ship Systems ─────────┐┌─[Blaster Turret Bay]───────────────────────────────┐
 │ •Thruster Bay          ││  Slot          Fitted              Tier State      │
 │  ■■ ■■ ■■ ■■■■    10/10││  Blaster 1     Normal Blaster      ■□   Working    │
@@ -1450,7 +1492,7 @@ The smallest size at which the editor works. The body is 19 rows.
 
 ```text
  GAME1.SAV │ Hyperspeed │ At Broodmaster Home                   • 3 Not Written 
-  1 Supplies   2 Engine Room   3 Spares  [4 Systems•] 5 Races   6 Expedition    
+  1 Supplies   2 Engine Room   3 Spares  [4 Systems•] 5 Species   6 Expedition  
 ┌─ Systems of Cluster 1 ──────────────────┐┌─ The Ship ────────────────────────┐
 │  System                    S Bodies     ││ ▲ At     Broodmaster Home         │
 │  Home Base                 ● ···········││•→ Course Fel Colony               │
@@ -1477,7 +1519,7 @@ The smallest size at which the editor works. The body is 19 rows.
 
 ```text
  GAME1.SAV │ Hyperspeed │ At Broodmaster Home                   • 1 Not Written 
-  1 Supplies   2 Engine Room  [3 Spares•] 4 Systems   5 Races   6 Expedition    
+  1 Supplies   2 Engine Room  [3 Spares•] 4 Systems   5 Species   6 Expedition  
 ┌─[Spares in the Hold]─────────────────────────────────────────────────────────┐
 │ Tier 1  ■□□               Tier 2  ■■□               Tier 3  ■■■              │
 │                                                                              │
@@ -1504,7 +1546,7 @@ The smallest size at which the editor works. The body is 19 rows.
 
 ```text
  GAME1.SAV │ Hyperspeed │ At Broodmaster Home                   • 3 Not Written 
- [1 Supplies•] 2 Engine Room•  3 Spares   4 Systems   5 Races   6 Expedition    
+ [1 Supplies•] 2 Engine Room•  3 Spares   4 Systems   5 Species   6 Expedition  
 ┌─[Ship]───────────────────────────────────────────────────────────────────────┐
 │  Supply              Held  Against What the Base Gi… Note                    │
 │  Fuel                 500  ████████████████████      500 is full             │
@@ -1533,7 +1575,7 @@ The same Engine Room at 80 × 24 in ASCII, as on a terminal without UTF-8, and w
 
 ```text
  GAME1.SAV | Hyperspeed | At Broodmaster Home                   * 3 Not Written 
-  1 Supplies* [2 Engine Room*] 3 Spares   4 Systems   5 Races   6 Expedition    
+  1 Supplies* [2 Engine Room*] 3 Spares   4 Systems   5 Species   6 Expedition  
 +- Ship Systems ---------++-[Blaster Turret Bay]-------------------------------+
 | *Thruster Bay          ||  Slot          Fitted              Tier State      |
 |  ## ## ## ####    10/10||  Blaster 1     Normal Blaster      #-   Working    |
@@ -1595,7 +1637,7 @@ header bar still spans the window.
 | Engine Room | The right box widens; from 124 columns it has a Note column that says why a slot is not working | The legend under the board from 28 rows |
 | Spares | From 112 columns the cells are 36 wide with a bar of 8 | A blank line between rows from 28 rows |
 | Systems | The list widens up to 72 columns (at 110); beyond that the right side takes the rest | More systems in sight; the legend when the system's box has room for it |
-| Races | Nothing | More races in sight |
+| Species | Nothing | More species in sight; from 35 rows the trade box below the table |
 | Expedition | Gauges are 40 wide from 120 columns | The top and bottom boxes are a row or two taller from 28 rows |
 
 Between 80 and 99 columns the 80-column layouts are used. The step to the 100-column layouts happens at exactly
@@ -1619,7 +1661,7 @@ Between 80 and 99 columns the 80-column layouts are used. The step to the 100-co
 | Key | Does |
 |---|---|
 | `↑ ↓` | Move |
-| `← →` | Move: between cells (Spares, Races) or panes (Engine Room, Systems); nothing elsewhere |
+| `← →` | Move: between cells (Spares, Species) or panes (Engine Room, Systems); nothing elsewhere |
 | `PgUp PgDn` | A page; in Engine Room, the previous or next ship system |
 | `Home End` | First, last |
 | `k j h l`, `g G` | The same as the arrows, Home and End |
@@ -1633,6 +1675,7 @@ Between 80 and 99 columns the 80-column layouts are used. The step to the 100-co
 | `0` | Zero, Empty, No; Not Mined or No Colony for a deposit |
 | `r` | Put this value back to what the file holds |
 | `a` `c` | Systems: ship here, course here |
+| `t` | Species: the trade page, or the table again |
 | `/` | Find (7.10) |
 | `n` `N` | Next, previous match |
 | `Esc` | Clear the find; leave the box of a system; close a popup |
@@ -1690,7 +1733,7 @@ src/ui/editor.h, .cpp       the frame, the keys every section shares, undo, find
 - Because of this the screens are tested with no terminal: `tests/ui_test.cpp` draws them at several sizes,
   reads the cells back and presses keys (`design.md` §9).
 - A section's screen finds its fields by their kind and by what they are about (the ship system and slot, the
-  component and tier, the star and body, the race), never by reading a key or a label.
+  component and tier, the star and body, the species), never by reading a key or a label.
 - The editor handles the keys every section shares. Any other key goes first to the section's screen, and then,
   if the screen does not use it, to the field under the cursor as a value key.
 

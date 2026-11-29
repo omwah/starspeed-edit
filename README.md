@@ -13,8 +13,10 @@ What can be changed:
 - the spares in the hold;
 - where the ship is and where its course is set, which systems are surveyed, which deposits are mined and
   which colonies are founded;
-- each race: met, treaty signed, standing;
+- each species: met, treaty signed, standing;
 - the two flags that lead to the ending.
+
+It also shows, without changing them, which species have been destroyed and what each one sells and buys.
 
 Everything has a name, taken from your own game files. There is a full-screen editor and a command line, and
 eight presets for the common cases (full supplies, best ship, near the ending and so on).
@@ -29,8 +31,8 @@ eight presets for the common cases (full supplies, best ship, near the ending an
 - EnTT, nlohmann/json and toml++, which `starspeed` needs. CMake uses installed copies if it finds them and
   downloads them otherwise, so the first configure needs the network unless they are installed.
 
-SDL3 is not needed. The game files are not needed to build either; they give the names of components and races
-(see "Names").
+SDL3 is not needed. The game files are not needed to build either; they give the names of components and species
+(see "Names"), and what a saved game leaves out about the species (see "Species").
 
 ## Building
 
@@ -84,7 +86,7 @@ are listed, newest first.
 
 ## Names
 
-A saved game of the port carries the names of components, resources and races, and the resource goal of its
+A saved game of the port carries the names of components, resources and species, and the resource goal of its
 cluster, so the editor needs nothing else for it. A `.SAV`, or a port save made before the port wrote them (load it
 and save it again), does not. For those, either name a port save of the same game:
 
@@ -108,8 +110,8 @@ same cluster.
 Each folder is the one that holds a game's program files. Folders given with `--data` are tried first, and the
 first folder that holds the game of the save is used.
 
-Without names from either, they are generic: `Burner Tier 3` for `Fast Burner`, `Race 5` for `Fel`. The
-command-line keys are made from the names, so they change too: `spare.burner-tier-3`, `race.race-5.standing`.
+Without names from either, they are generic: `Burner Tier 3` for `Fast Burner`, `Species 5` for `Fel`. The
+command-line keys are made from the names, so they change too: `spare.burner-tier-3`, `species.species-5.standing`.
 `build/ss-edit show FILE` lists the keys as they are for you. Star systems are named in the save itself.
 
 ## The editor
@@ -122,7 +124,7 @@ Six sections, each laid out for what it holds, each with its own colour:
 | `2` | Engine Room | A board of every slot in the five ship systems, and one system's slots as a table |
 | `3` | Spares | A grid: component by tier |
 | `4` | Systems | Every star system with its bodies as a strip; where the ship is, surveys, deposits, colonies |
-| `5` | Races | Met, treaty and standing, this cluster's races first |
+| `5` | Species | Status, met, treaty and standing, this cluster's species first; what each trades |
 | `6` | Expedition | What leads to the ending, and what the game will do next |
 
 The keys:
@@ -139,6 +141,7 @@ The keys:
 | `0` | Zero, empty, no |
 | `r` | Back to what the file holds |
 | `a` `c` | In Systems: put the ship at this system; set the course to it |
+| `t` | In Species: show what the species trades, or the table again (a window of 35 rows or more shows both) |
 | `/` then `n` `N` | Find; next and previous match |
 | `p` | Presets |
 | `u` `U` | Undo, redo |
@@ -160,13 +163,35 @@ Colours follow the terminal: 256, 8 or none. `NO_COLOR` is honoured.
 
 `docs/interface.md` shows every screen and explains every colour and sign.
 
+## Species
+
+A species is of the cluster you are in, or not here. One of the cluster is shown as:
+
+| Status | Means |
+|---|---|
+| Alive | It has a star system that has not been taken |
+| Destroyed | It has none left |
+| Unknown | The save shows no system of it, and there are no game files to say whether it lived here |
+
+This is the game's own rule. Some events remove every trace of a species from the save, and some species of a
+cluster may never hold a system; the game files list who belongs to the cluster, and the game counts any of them
+without a system as destroyed. Without the files, only a species the save still names as the owner of a system
+can be shown as destroyed.
+
+The trade page lists what a species sells and what it buys, with prices. A `.SAV` holds all of them. A port save
+holds only the prices that have changed in play, so the rest need the game files. These are the standard prices:
+some conversations offer their own, and whether a species will trade at all is up to its conversation.
+
+Both need the game files named with `--data` or the variables (see "Names"), even when the save carries the names
+itself. Status and prices cannot be edited.
+
 ## Command line
 
     build/ss-edit list
-    build/ss-edit show FILE [supplies|engine-room|spares|systems|races|expedition]
-    build/ss-edit set FILE fuel=500 pods=3 race.fel.standing=12 spare.fast-burner=20
+    build/ss-edit show FILE [supplies|engine-room|spares|systems|species|expedition]
+    build/ss-edit set FILE fuel=500 pods=3 species.fel.standing=12 spare.fast-burner=20
     build/ss-edit preset FILE god ending
-    build/ss-edit preset FILE friend --race fel
+    build/ss-edit preset FILE friend --species fel
     build/ss-edit presets
     build/ss-edit diff FILE OTHER
     build/ss-edit check FILE
@@ -175,7 +200,7 @@ Colours follow the terminal: 256, 8 or none. `NO_COLOR` is honoured.
 - `show` prints every field with its value and its key. The key is the last column.
 - `set` takes any number of `KEY=VALUE`. A value is a number, a name as `show` prints it (in any case, with
   spaces or hyphens: `slot.thruster.6=fast-burner`), or `max`, `yes`, `no`.
-- `preset` applies one or more presets. `--race` takes a race's name or number.
+- `preset` applies one or more presets. `--species` takes a species' name or number.
 - `diff` prints the fields that differ between two saves.
 - `check` prints what is odd about a save. It ends with status 1 if anything is.
 - `--dry-run` with `set` or `preset` prints the changes and writes nothing.
@@ -200,7 +225,7 @@ Colours follow the terminal: 256, 8 or none. `NO_COLOR` is honoured.
 | `spares` | Stock Spares | At least 10 of every spare and of data casings |
 | `god` | Everything for the Ship | `supplies`, `best` and `spares` together |
 | `survey` | Survey Every System | Every system marked surveyed |
-| `friend` | Befriend a Race | The race is met, a treaty is signed, standing 12. Needs `--race` |
+| `friend` | Befriend a Species | The species is met, a treaty is signed, standing 12. Needs `--species` |
 | `ending` | Near the Ending | Each resource raised to the goal; a colony founded if there is none; the ending's flags set; at least 1 mining pod |
 
 `supplies`, `spares` and `ending` only raise counts, except that fuel is set to exactly 500. `friend` sets the
@@ -223,11 +248,12 @@ edited file overwrites the edit. Load the file in the game first.
 
 ## Limits
 
-- Trade prices cannot be edited.
+- Trade prices and which species are destroyed can be seen but not edited.
 - The elapsed time, a system's owner and name, the cluster and the conversation stages cannot be edited.
-- A port save keeps no slot tier records, no colony flag and no trade prices, so those exist only in `.SAV` files.
+- A port save keeps no slot tier records and no colony flag, so those exist only in `.SAV` files. It keeps only
+  the trade prices that differ from the game's own.
 - A port save that holds no ship has no engine room, spares or data casings to edit.
-- The preset `friend` does not guarantee that a race will trade: each race's conversation decides.
+- The preset `friend` does not guarantee that a species will trade: each species' conversation decides.
 - The preset `ending` sets the conditions as the port and the original's code read them. Reaching the ending
   from it has not been played through.
 - Bytes of the formats whose meaning is unknown are left alone.

@@ -40,7 +40,9 @@ The editor opens a saved game of any of these kinds:
 - a port save (JSON) of either game.
 
 It shows what matters to a player by name: supplies, engine-room components (with tier and working state), spares,
-mining pods, resources, systems and deposits, races (met, treaty, standing) and the conditions of the ending.
+mining pods, resources, systems and deposits, species (met, treaty, standing) and the conditions of the ending.
+It also shows which species are destroyed and what each trades, without changing either. Inside the program, as in
+`starspeed` and its saves, a species is called a race.
 These can be changed one at a time or with presets. The file is written back with everything else left exactly as
 it was.
 
@@ -90,28 +92,28 @@ name in `original_save::field`. Several of those names are misleading; the meani
 | 6 | engine_class (misnamed) | 2 | 2 | 10 / 1857 | same | B671 | C33D | **mining pods** |
 | 7 | score (misnamed) | 4 | 4 | 12 / 1859 | same | 9A80 | C347 | **elapsed time** (TIME on the status page) |
 | 8 | score_pending | 2 | 2 | 16 / 1863 | same | B675 | C340 | time since the last visit home, not yet added to #7 |
-| 9 | stage (misnamed) | 2 | 2 | 18 / 1865 | same | 9EDC | ABB6 | index of the current or last race |
+| 9 | stage (misnamed) | 2 | 2 | 18 / 1865 | same | 9EDC | ABB6 | index of the current or last species |
 | 10 | missiles | 2 | 2 | 20 / 1867 | same | B67A | C345 | missile chassis |
 | 11 | unknown_d | 2 | 2 | 22 / 1869 | same | 617E | 65E2 | unknown |
 | 12 | unknown_e | 2 | 2 | 24 / 1871 | same | 9EE3 | ABBF | in-battle flag: when it is not zero the game refuses to load or save |
 | 13 | unknown_f | 2 | 2 | 26 / 1873 | same | 9EE1 | ABBD | unknown |
 | 14 | unknown_g | 2 | 2 | 28 / 1875 | same | 035C | 03C0 | HS: the flag that a colony has been founded, read by the ending check. LS: 0 in every save examined |
 | 15 | triple | 2x3 | 2x3 | 30 / 1877 | same | 6172 | 65CE | the resource goal for each cluster index (0, 5, 10) |
-| 16 | prices | 46x17 | 46x29 | 36 / 1883 | 36 / 1883 | 6950 | 6D4A | trade rows, one for each race from race 2 |
+| 16 | prices | 46x17 | 46x29 | 36 / 1883 | 36 / 1883 | 6950 | 6D4A | trade rows, one for each species from number 2 |
 | 17 | words_14 | 2x14 | 2x14 | 818 / 2665 | 1370 / 3217 | A13A | B00D | unknown |
 | 18 | resource_counts | 2x4 | 2x4 | 846 / 2693 | 1398 / 3245 | 0354 | 03B8 | resources in the hold: RADIOACTIVE, WATER, ORGANIC, METAL |
 | 19 | kind_group (misnamed) | 1x11 | 1x11 | 854 / 2701 | 1406 / 3253 | 5EC8 | 6324 | the engine room's install selector: for each column, the spare row (tier−1) it fits next |
 | 20 | kind_counts | 1x11 | 1x11 | 865 / 2712 | 1417 / 3264 | 5E58 | 62B4 | the number fitted of each component column |
 | 21 | spares | 2x33 | 2x33 | 876 / 2723 | 1428 / 3275 | 5E64 | 62C0 | spares in the hold: 3 rows (tiers) x 11 columns |
-| 22 | race_records | 29x17 | 29x29 | 942 / 2789 | 1494 / 3341 | 9F4D | far pointer at A33C | race records, from race 2 |
-| 23 | race_records_b | 23x17 | 23x29 | 1435 / 3282 | 2335 / 4182 | ADE2 | far pointer at A33E, +0x349 | counters for each race since matters were last settled |
+| 22 | race_records | 29x17 | 29x29 | 942 / 2789 | 1494 / 3341 | 9F4D | far pointer at A33C | species records, from number 2 |
+| 23 | race_records_b | 23x17 | 23x29 | 1435 / 3282 | 2335 / 4182 | ADE2 | far pointer at A33E, +0x349 | counters for each species since matters were last settled |
 | 24-29 | byte_a..f | 1 each | same | 1826 / 3673 | 3002 / 4849 | 9ED7-9EDB, 9EDE | B045, BA0C, BC33, C33C, C33F, C342 | conversation stages and the like |
 | 30-34 | ship_group_0..4 | 30, 36, 39, 39, 21 | same | 1832 / 3679 | 3008 / 4855 | 538C, 53AA, 53CE, 53F6, 541E | 57E8, 5806, 582A, 5852, 587A | engine-room slots: fitted[n], working[n], hit[n] |
 | 35 | eight_words | 2x8 | 2x8 | 1997 / 3844 | 3173 / 5020 | E3CD | C35B | the 8 panels that ramming can break ("flash") |
 | 36-40 | hold_a..e (misnamed) | 16x{12,13,13,7,10} | 2x{12,13,13,7,10} | 2013 / 3860 | 3189 / 5036 | 5434, 54F4, 55C4, 5694, 5704 | 589E, 595E, 5A2E, 5AFE, 5B6E | slot records of groups 1, 2, 3, 4, 0 (§3.2) |
 | 41 | last_system_state (misnamed) | 2 | 2 | 2893 / 4740 | 3299 / 5146 | A172 | B043 | cluster index |
 | 42 | long_a | 4 | 4 | 2895 / 4742 | 3301 / 5148 | E3C9 | F09E | a mark of the last contact with the Jot (the port's `jot.last_contact`) |
-| 43-48 | long_b, word_c, long_d, word_e, long_f, word_g | 4, 2, 4, 2, 4, 2 | same | 2899 / 4746 | 3305 / 5152 | from 5102 | from 552A | unknown, except word_c: the last race spoken of |
+| 43-48 | long_b, word_c, long_d, word_e, long_f, word_g | 4, 2, 4, 2, 4, 2 | same | 2899 / 4746 | 3305 / 5152 | from 5102 | from 552A | unknown, except word_c: the last species spoken of |
 | 49 | long_h | 4 | 4 | 2917 / 4764 | 3323 / 5170 | 802C | 87CE | a mark of the last contact with the Fel (the port's `fel.last_contact`) |
 | 50 | long_i | 4 | 4 | 2921 / 4768 | 3327 / 5174 | 82AA | 8A4C | a mark the port calls `score.last` |
 | 51 | byte_j | 1 | 1 | 2925 / 4772 | 3331 / 5178 | 030E | 0372 | unknown |
@@ -127,7 +129,7 @@ bytes, the sizes of real files.
 |---|---|
 | 0-5 | x, y, z (three i16) |
 | 6-9 | reserved |
-| 10 | owner: 0 no one, 1 human, 2 to 18 the races of LS, 2 to 30 those of HS |
+| 10 | owner: 0 no one, 1 human, 2 to 18 the species of LS, 2 to 30 those of HS |
 | 11-13 | three header bytes. Byte 12 is the row of the deposit table that the original reads for this system. In every save examined the row equals the system's index |
 | 14-43 | name: text ended by a NUL, then padding |
 | 44-49 | six trailer bytes, below |
@@ -142,7 +144,7 @@ The trailer bytes:
 | 0 | unknown (a small number, 0 to 6) |
 | 1 | unknown; 1 on the systems that had been visited in the saves examined |
 | 2 | surveyed. Mining is refused with "system not yet surveyed" while it is 0 |
-| 3 | taken or destroyed (the system is then named "FORMER ..."). A race is eliminated when none of its systems has 0 here |
+| 3 | taken or destroyed (the system is then named "FORMER ..."). A species is destroyed when none of its systems has 0 here (§3.6) |
 | 4 | 0 in every save examined |
 | 5 | kind: 2 home world, 1 colony, 255 neither |
 
@@ -200,8 +202,8 @@ Notes:
   place in the cluster's table, which is the order the editor shows the systems in.
 - The player is the entity with `player_tag`. Its `variables` hold the game's named variables, among them:
   - `score.total` (the elapsed time), `status.congratulated` and `chart.selected`;
-  - `treaty.<n>` for each race number;
-  - `race.<n>.<field>` for the bytes of each race's record (§3.6);
+  - `treaty.<n>` for each species number;
+  - `race.<n>.<field>` for the bytes of each species' record (§3.6);
   - `sav.<block>.<byte>` for the `.SAV` blocks the port does not use itself, kept so that it can export them again.
 - The names of variables come from `games/common/world/world_fields.json`. A save written by an older port may
   hold a variable under the name `raw.<hex address>`; the editor reads and writes it under that name.
@@ -373,7 +375,7 @@ The goal is how many of each resource the expedition asks for:
 - in a port save, `about.resource_goal`, which the port writes. An older port save is worked out: 5 in cluster 1
   and 10 in cluster 2 (HS adds `goal.raise` there); HS asks 9 in cluster 3 and 4 in cluster 4.
 
-A port save also holds `about.item_names` (23, by item number) and `about.race_names` (from race 2), which the
+A port save also holds `about.item_names` (23, by item number) and `about.race_names` (from number 2), which the
 editor uses in place of the game files.
 
 A port save also has `mining_hold.stock[5]`, the port's own tally of what has been mined. It is not the hold, and
@@ -399,34 +401,41 @@ the editor leaves it alone.
 Not offered: the cluster index (another cluster would need another table of systems), a system's name and owner,
 and whether a system has been taken.
 
-### 3.6 Races
+### 3.6 Species
 
-A race record is 29 bytes. There is one for each race from race 2: 17 in LS (races 2 to 18) and 29 in HS (races
-2 to 30). Record r is race r+2.
+A species record is 29 bytes. There is one for each species from number 2: 17 in LS (numbers 2 to 18) and 29 in HS
+(numbers 2 to 30). Record r is species r+2.
 
 | .SAV | Port |
 |---|---|
-| block 22, record r at r × 29 | player variables `race.<n>.<field>`, n being the race's number |
+| block 22, record r at r × 29 | player variables `race.<n>.<field>`, n being the species' number |
 
 | byte | name | meaning | the editor |
 |---|---|---|---|
 | 0 | stage | the stage of the conversation | leaves it |
-| 1 | standing | the race's standing with you. The game keeps it between 1 and 24 | `race.<name>.standing`, 0 to 24, `m` gives 12 |
+| 1 | standing | the species' standing with you. The game keeps it between 1 and 24 | `species.<name>.standing`, 0 to 24, `m` gives 12 |
 | 2-4 | fights_0..2 | fights won at the home world, at a colony, in space | leaves them |
 | 5 | encounters | | leaves it |
 | 6 | contacts | | leaves it |
-| 8 | treaty | 1 when a treaty is signed | `race.<name>.treaty`, yes or no. In a port save `treaty.<n>` is set too |
-| 10 | met | 1 when the race has been met. The name of a hostile ship is shown only then | `race.<name>.met`, yes or no |
-| others | | flags of single races | leaves them |
+| 8 | treaty | 1 when a treaty is signed | `species.<name>.treaty`, yes or no. In a port save `treaty.<n>` is set too |
+| 10 | met | 1 when the species has been met. The name of a hostile ship is shown only then | `species.<name>.met`, yes or no |
+| others | | flags of single species | leaves them |
 
-- **What a standing means is the race's own.** Each race's conversation decides what to do with it. The Fel, for
+- **What a standing means is the species' own.** Each species' conversation decides what to do with it. The Fel, for
   one, offer trade at a standing of 7 to 18, refuse it at 19 to 24, and say something else at 6 or below. This is
   why the preset `friend` cannot promise trade (§6).
-- **Counters** (block 23, 23 bytes for each race): not offered.
-- **Trade prices** (block 16, one row of 46 bytes for each race from race 2): bytes 0 to 22 are what the race
+- **Counters** (block 23, 23 bytes for each species): not offered.
+- **Trade prices** (block 16, one row of 46 bytes for each species from number 2): bytes 0 to 22 are what the species
   sells item k for (0: it does not sell it); bytes 23 to 45 are what it pays for it (0: it does not buy it). The
-  items are 0 to 17 the components and data casings, 18 fuel, 19 to 22 the resources. Prices cannot be edited. A
-  port save does not hold them at all: the port sets them from the program on loading.
+  items are 0 to 17 the components and data casings, 18 fuel, 19 to 22 the resources. A port save holds, under
+  `prices`, the rows that differ from the program's, keyed by the species' number less 2; the others are the
+  program's (`trade.price` in the manifest). Prices are shown and cannot be edited. The special prices of some
+  conversations are not in either place and are not shown.
+- **Status** (`species.<name>.status`, shown only): Alive when some system has the species as its owner and trailer
+  byte 3 at 0. Otherwise Destroyed when some system still names it as owner, or when the program's table of who
+  lives where (`ending.presence`: a byte for each cluster index, 3 in LS and 5 in HS, for each species from number 2)
+  lists it for this cluster. Otherwise Not Here, or Unknown when the table was not read. This is the port's rule
+  on its status page. The same test decides which species are "In This Cluster": those Alive or Destroyed.
 
 ### 3.7 The conditions of the ending
 
@@ -463,7 +472,7 @@ Neither shown nor changed:
 - the trade prices (block 16) and the install selector (block 19);
 - the system state, the header bytes of a system record and its trailer bytes 0, 1, 3, 4 and 5;
 - `kind_counts[10]`;
-- every byte of a race record other than 1, 8 and 10.
+- every byte of a species record other than 1, 8 and 10.
 
 There is no player's score in a save. Block 7, which the port calls `score`, is the elapsed time. The PERFORMANCE
 RATING of the status page is worked out when the page is drawn.
@@ -472,7 +481,7 @@ RATING of the status page is worked out when the page is drawn.
 
 ## 4. Names
 
-The names of components, resources and races come from the game's own files, read when the editor starts. The
+The names of components, resources and species come from the game's own files, read when the editor starts. The
 steps are the port's own (`campaign::load`):
 
 1. open the game's folder (`vfs::directory_source::open`);
@@ -483,14 +492,14 @@ steps are the port's own (`campaign::load`):
 | names | id in the manifest | LS DS | HS DS | what they are |
 |---|---|---|---|---|
 | 23 items | `item.name.0` to `.22` | 6C5E | 7280 | the 17 components, DATA CASINGS, FUEL, and the 4 resources. The same in both games |
-| races | `race.name.0` to `.16` (LS), `.28` (HS) | 02EA | 0336 | race 2 onward. HS has the 17 races of LS and 12 more |
+| species | `race.name.0` to `.16` (LS), `.28` (HS) | 02EA | 0336 | number 2 onward. HS has the 17 species of LS and 12 more |
 | systems | none | | | the save itself: the name field of the system record, or `star_system_info.name` |
 
 Which folders are tried is described in the README ("Names"). The first folder that holds the game of the save is
 used.
 
 The games hold names in capitals. The editor shows them in proper case (`FAST BURNER` becomes `Fast Burner`); the
-rules are in `interface.md` §6. Race 0 is shown as `No One` and race 1 as `Human`.
+rules are in `interface.md` §6. Number 0 is shown as `No One` and number 1 as `Human`.
 
 The editor's own names:
 
@@ -500,7 +509,7 @@ The editor's own names:
 - a slot's label: the kind and a number counted within the ship system, as in `Burner 3`.
 
 **Without the game files** the editor holds none of the games' own names. A component is then the kind with its
-tier (`Burner Tier 3`), a race is `Race 5`, and the resources are Radioactive, Water, Organic and Metal.
+tier (`Burner Tier 3`), a species is `Species 5`, and the resources are Radioactive, Water, Organic and Metal.
 
 **Keys** are made from names: lower case, with everything that is not a letter or a digit turned into a hyphen.
 So keys made from the game's names are different from keys made from the generic ones. Values typed on the command
@@ -563,7 +572,7 @@ In the source:
 |---|---|---|
 | Reading a `.SAV` | `formats::parse_sav`, `formats::sav_field_shape` | Used to check the file and to find each block. The file is not written with `formats::write_sav`: the editor changes bytes in the file as it was read |
 | Reading a port save | `save::read_save` with `games::world_serializers()`, into a scratch registry | Used only to check that the port would accept the document. The editor changes the JSON document itself |
-| Variable names | `common::race_field`, `common::variable_address` | The names of a race's bytes, and the older `raw.<hex>` names |
+| Variable names | `common::race_field`, `common::variable_address` | The names of a species' bytes, and the older `raw.<hex>` names |
 | The ship | `combat::ship_systems`: `raw`, `kind_counts`, `spares`, `flash`, `fitted_at`, `working_at`, `stamp_at`, `refresh()` | The slot → column map, the order of the slot records and the item → cell table are not public in the port, so the editor has its own copies (`src/model.cpp`, `src/save.h`) |
 | Names | `vfs`, `import::detect_game`, `formats::build_program_image`, `import::shipped_manifest`, `import::extract_content` | §4 |
 | Deposits | the constants of `games/common/survey/survey.h` | |
@@ -583,7 +592,7 @@ A preset is a fixed set of changes. In the editor it is one step for undo.
 | `spares` | Stock Spares | Each of the 17 spares and the data casings is raised to 10, if it is lower |
 | `god` | Everything for the Ship | `supplies`, `best` and `spares` |
 | `survey` | Survey Every System | Every system is marked surveyed |
-| `friend` | Befriend a Race | For the race named: met = 1, treaty = 1, standing = 12 |
+| `friend` | Befriend a Species | For the species named: met = 1, treaty = 1, standing = 12 |
 | `ending` | Near the Ending | See below |
 
 `ending` does this:
@@ -617,7 +626,7 @@ Keys:
 | `spare.<name>` | §3.3 |
 | `at`, `course` | §3.5 |
 | `system.<name>.surveyed`, `system.<name>.deposit.<body>` | §3.5 |
-| `race.<name>.met`, `.treaty`, `.standing` | §3.6 |
+| `species.<name>.met`, `.treaty`, `.standing`, `.status` (shown only) | §3.6 |
 | `congratulated`, `colony-flag` | §3.7 |
 
 Values:
@@ -629,7 +638,7 @@ Values:
 
 A value the field does not take stops the command before anything is written.
 
-`show FILE SECTION` takes the section's name as a key: `supplies`, `engine-room`, `spares`, `systems`, `races`,
+`show FILE SECTION` takes the section's name as a key: `supplies`, `engine-room`, `spares`, `systems`, `species`,
 `expedition`. The two lines of the Expedition section that are shown only have no key.
 
 `set` and `preset` read the file, make the changes in memory, print each field that now differs as
@@ -720,7 +729,7 @@ It also checks the rules of proper case on a list of names, and that proper case
    character outside ASCII is drawn; no word is left in capitals;
 2. every field that can be set is in the section's cursor order exactly once and can be put under the cursor,
    and the cursor is then in sight at 80 × 24;
-3. the arrow, page, Home and End keys change no value, and never leave the cursor on a gap in Spares or Races;
+3. the arrow, page, Home and End keys change no value, and never leave the cursor on a gap in Spares or Species;
 4. the help and preset popups open, draw and close; find jumps and changes nothing;
 5. on a copy: a value is typed, undone, done again and put back; writing shows the changes first and `Esc` holds
    back; a write changes the file; a file changed meanwhile is overwritten only on `y`;
@@ -750,7 +759,7 @@ It also draws the list of saved games at the three sizes and opens one from it.
    `ship.flash` and leaves that count as it is.
 10. **The deposit table's row.** The original finds a system's deposits by a row number in the system record
     (§2.1). The editor takes the row to be the system's index, as it is in every save examined.
-11. **Trade rows.** That the row of block 16 for a race is race−2 follows the port. It has not been confirmed by
-    changing a price and trading.
+11. **Trade rows.** That the row of block 16 for a species is its number less 2 follows the port. It has not been confirmed by
+    changing a price and trading in the original.
 12. **Meanings not known:** blocks 11, 13 and 17; blocks 43 to 48 except word_c; block 51; most of the v3-only
     blocks; trailer bytes 0, 1 and 4; the 36 bytes of system state; `kind_counts[10]` being 15 in HS.

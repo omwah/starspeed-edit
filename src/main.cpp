@@ -16,12 +16,12 @@ constexpr const char* usage = R"(starspeed-edit: edit saved games of Lightspeed,
   ss-edit list                       the saves found
   ss-edit show FILE [SECTION]        every field with its key and value
   ss-edit set FILE KEY=VALUE...      change fields (VALUE: a number, a name, max, yes, no)
-  ss-edit preset FILE NAME... [--race RACE]
+  ss-edit preset FILE NAME... [--species SPECIES]
   ss-edit presets                    the presets
   ss-edit diff FILE OTHER            the fields that differ
   ss-edit check FILE                 what is odd about a save
 
-  --data DIR     a folder holding the game, for the names (also STARSPEED_DATA_LS, _HS)
+  --data DIR     a folder holding the game, for names and tables (also STARSPEED_DATA_LS, _HS)
   --saves DIR    the folder of saved games, in place of the port's (may be given more than once)
   --names-from SAVE  a saved game of the port, to name things (and give the goal) for a .SAV of the same game
   --dry-run      say what would change and write nothing
@@ -35,6 +35,22 @@ Writing keeps the old file beside the new one as FILE.ss-edit-TIME.bak.
 int fail_with(const std::string& message, int code = 1) {
     std::fprintf(stderr, "ss-edit: %s\n", message.c_str());
     return code;
+}
+
+void print_trade(const trade_offer& offer) {
+    if (!offer.known) {
+        std::printf("    %-34s %s\n", "Trade", "Unknown: give the game files with --data");
+        return;
+    }
+    const auto line = [&](const char* label, int trade_item::*price) {
+        std::string text;
+        for (const auto& i : offer.items)
+            if (i.*price != 0)
+                text += (text.empty() ? "" : ", ") + i.name + " " + std::to_string(i.*price);
+        std::printf("    %-34s %s\n", label, text.empty() ? "Nothing" : text.c_str());
+    };
+    line("Sells", &trade_item::sells);
+    line("Buys", &trade_item::buys);
 }
 
 } // namespace
@@ -67,13 +83,13 @@ int main(int argc, char** argv) {
         look.ascii = true;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
-        if ((a == "--data" || a == "--saves" || a == "--race" || a == "--names-from") && i + 1 >= argc)
+        if ((a == "--data" || a == "--saves" || a == "--species" || a == "--names-from") && i + 1 >= argc)
             return fail_with(a + " needs a value", 2);
         if (a == "--data")
             data.emplace_back(argv[++i]);
         else if (a == "--saves")
             saves.emplace_back(argv[++i]);
-        else if (a == "--race")
+        else if (a == "--species")
             race = argv[++i];
         else if (a == "--names-from")
             names_from = argv[++i];
@@ -113,7 +129,7 @@ int main(int argc, char** argv) {
     }
     if (command == "presets") {
         for (const auto& p : presets())
-            std::printf("%-10s %s%s\n", p.id.c_str(), p.what.c_str(), p.wants_race ? " (needs --race)" : "");
+            std::printf("%-10s %s%s\n", p.id.c_str(), p.what.c_str(), p.wants_race ? " (needs --species)" : "");
         return 0;
     }
     const bool known = command == "show" || command == "set" || command == "preset" || command == "diff" ||
@@ -150,6 +166,9 @@ int main(int argc, char** argv) {
             if (f.group != group)
                 std::printf("  %s%s\n", (group = f.group).c_str(), f.tag.empty() ? "" : ("  (" + f.tag + ")").c_str());
             std::printf("    %-34s %-22s %s\n", f.label.c_str(), f.show(f.get()).c_str(), f.set ? f.key.c_str() : "");
+            // (A species' status is the last of its lines: what it trades follows.)
+            if (f.where.race >= 0 && f.where.aspect == 3)
+                print_trade(trade_of(save, n, f.where.race));
         }
         return 0;
     }
@@ -180,7 +199,7 @@ int main(int argc, char** argv) {
             if (!race.empty()) {
                 const auto r = race_named(save, n, race);
                 if (!r)
-                    return fail_with("no race called " + race, 2);
+                    return fail_with("no species called " + race, 2);
                 number = *r;
             }
             auto said = apply_preset(save, n, args[i], number);

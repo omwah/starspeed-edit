@@ -98,8 +98,11 @@ void editor::reload_now() {
     }
     loaded_ = save_->bytes();
     undo_.clear(), redo_.clear();
-    if (!save_->item_names().empty())
+    if (!save_->item_names().empty()) {
+        auto tables = std::move(names_.tables);
         names_ = names::of(*save_, {});
+        names_.tables = std::move(tables);
+    }
     build();
     context_->find = find;
     for (std::size_t i = 0; i < views_.size(); ++i)
@@ -361,13 +364,13 @@ void editor::preset_menu() {
 
 void editor::race_menu(int preset) {
     pick_setup p;
-    p.title = presets()[static_cast<std::size_t>(preset)].title + ": Which Race?";
+    p.title = presets()[static_cast<std::size_t>(preset)].title + ": Which Species?";
     p.accent = role::acc_races;
     p.counted = true;
     std::vector<int> numbers;
     for (const bool here : {true, false})
         for (int r = 2; r < 2 + race_count(*save_); ++r)
-            if (race_here(*save_, r) == here) {
+            if (race_here(*save_, names_, r) == here) {
                 option o{names_.race(r), role::text, {}};
                 if (here)
                     o.after.push_back({"In This Cluster", role::dim, false, 16});
@@ -559,6 +562,7 @@ void editor::help() {
     keys("0", "Zero, empty, no");
     keys("r", "Back to what the file holds");
     keys("a  c", "Systems: ship here, course here");
+    keys("t", "Species: what it trades");
     lines.push_back({});
     head("File");
     keys("w", "Write (shows the changes first)");
