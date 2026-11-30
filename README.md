@@ -12,7 +12,8 @@ What can be changed:
 - supplies: fuel, missile chassis, mining pods, data casings and the four resources in the hold;
 - the engine room: what is fitted in every slot of the five ship systems, and the panels broken by ramming;
 - the spares in the hold;
-- where the ship is and where its course is set, and which systems are surveyed;
+- where the ship is and where its course is set, and which systems are surveyed and
+  which visited;
 - the bodies of every system: planets and their kind, temperature and atmosphere, and the deposits and colony
   sites on them, mined or founded;
 - each species: met, treaty signed, standing;
@@ -125,7 +126,7 @@ Six sections, each laid out for what it holds, each with its own colour:
 | `1` | Supplies | Gauges for fuel, missile chassis, mining pods, data casings and the four resources |
 | `2` | Engine Room | A board of every slot in the five ship systems, and one system's slots as a table |
 | `3` | Spares | A grid: component by tier |
-| `4` | Systems | Every star system with its bodies as a strip; where the ship is, surveys; each body |
+| `4` | Systems | Every star system with its bodies as a strip; where the ship is, surveys and visits; each body |
 | `5` | Species | Status, met, treaty and standing, this cluster's species first; what each trades |
 | `6` | Expedition | What leads to the ending, and what the game will do next |
 

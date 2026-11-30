@@ -126,6 +126,8 @@ public:
     bool system_taken(int i) const override { return data_[record(i) + 47] != 0; }
     bool surveyed(int i) const override { return data_[record(i) + 46] != 0; }
     void set_surveyed(int i, bool v) override { data_[record(i) + 46] = v ? 1 : 0; }
+    bool visited(int i) const override { return data_[record(i) + 45] != 0; }
+    void set_visited(int i, bool v) override { data_[record(i) + 45] = v ? 1 : 0; }
     std::uint8_t deposit(int i, int k) const override { return data_[deposits(i) + k]; }
     void set_deposit(int i, int k, std::uint8_t v) override { data_[deposits(i) + k] = v; }
     // (The states follow the system records, 36 bytes each.)
@@ -340,6 +342,8 @@ public:
     bool system_taken(int i) const override { return info(i)["trailer"][3].get<int>() != 0; }
     bool surveyed(int i) const override { return info(i)["trailer"][2].get<int>() != 0; }
     void set_surveyed(int i, bool v) override { system(i)["star_system_info"]["trailer"][2] = v ? 1 : 0; }
+    bool visited(int i) const override { return info(i)["trailer"][1].get<int>() != 0; }
+    void set_visited(int i, bool v) override { system(i)["star_system_info"]["trailer"][1] = v ? 1 : 0; }
     std::uint8_t deposit(int i, int k) const override {
         return static_cast<std::uint8_t>(doc_["entities"][order_[i]]["system_deposits"][k].get<int>());
     }

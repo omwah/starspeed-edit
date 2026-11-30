@@ -507,6 +507,9 @@ std::vector<field> fields_of(save_file& save, const names& n) {
         auto& surveyed = pick("Systems", title, key + ".surveyed", "Surveyed", no_yes,
                               [s, i] { return int{s->surveyed(i)}; }, [s, i](int v) { s->set_surveyed(i, v != 0); });
         surveyed.kind = field_kind::yes_no, surveyed.where.star = i, surveyed.tag = owner;
+        auto& visited = pick("Systems", title, key + ".visited", "Visited", no_yes,
+                             [s, i] { return int{s->visited(i)}; }, [s, i](int v) { s->set_visited(i, v != 0); });
+        visited.kind = field_kind::yes_no, visited.where.star = i, visited.tag = owner;
         for (int k = 0; k < deposits_per_system; ++k) {
             const auto body = "Body " + std::to_string(k + 1) + " ";
             const auto number = std::to_string(k + 1);

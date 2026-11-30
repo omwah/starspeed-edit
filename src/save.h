@@ -74,6 +74,8 @@ public:
     virtual bool system_taken(int i) const = 0;
     virtual bool surveyed(int i) const = 0;
     virtual void set_surveyed(int i, bool value) = 0;
+    virtual bool visited(int i) const = 0;
+    virtual void set_visited(int i, bool value) = 0;
     virtual std::uint8_t deposit(int i, int k) const = 0;
     virtual void set_deposit(int i, int k, std::uint8_t value) = 0;
     /// A byte of a system's state, 0..35 (0xFF where the file keeps none). Its rows are the `state_` constants.

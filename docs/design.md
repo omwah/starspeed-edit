@@ -141,7 +141,7 @@ The trailer bytes:
 | byte | meaning |
 |---|---|
 | 0 | unknown (a small number, 0 to 6) |
-| 1 | unknown; 1 on the systems that had been visited in the saves examined |
+| 1 | visited. The port sets it on arrival, and its chart uses it to decide whether a system is named |
 | 2 | surveyed. Mining is refused with "system not yet surveyed" while it is 0 |
 | 3 | taken or destroyed (the system is then named "FORMER ..."). A species is destroyed when none of its systems has 0 here (§3.6) |
 | 4 | 0 in every save examined |
@@ -404,6 +404,7 @@ the editor leaves it alone.
 | Ship Is At | `at` | block 3: the system's index. Blocks 0 to 2 are set to the system's x, y and z | player `location.system`: the system's entity. `ship.space` is set to its x, y, z and `ship.adrift` to false |
 | Course Set To | `course` | block 4: the system's index | player variable `chart.selected`: the index plus 1 |
 | Surveyed | `system.<name>.surveyed` | trailer byte 2 of the system's record | `star_system_info.trailer[2]` |
+| Visited | `system.<name>.visited` | trailer byte 1 of the system's record | `star_system_info.trailer[1]` |
 | Planet | `system.<name>.planet.<body>` | state byte 21 + body | `system_state[21 + body]` |
 | Temperature | `system.<name>.planet.<body>.temperature` | state byte body − 1 | `system_state[body − 1]` |
 | Atmosphere | `system.<name>.planet.<body>.atmosphere` | state byte 10 + body | `system_state[10 + body]` |
@@ -655,7 +656,7 @@ Keys:
 | `panels` | §3.2 |
 | `spare.<name>` | §3.3 |
 | `at`, `course` | §3.5 |
-| `system.<name>.surveyed` | §3.5 |
+| `system.<name>.surveyed`, `.visited` | §3.5 |
 | `system.<name>.planet.<body>`, `.temperature`, `.atmosphere` | §3.5 |
 | `system.<name>.deposit.<body>`, `.type` | §3.5 |
 | `species.<name>.met`, `.treaty`, `.standing`, `.status` (shown only) | §3.6 |
@@ -803,6 +804,6 @@ It also draws the list of saved games at the three sizes and opens one from it.
 11. **Trade rows.** That the row of block 16 for a species is its number less 2 follows the port. It has not been confirmed by
     changing a price and trading in the original.
 12. **Meanings not known:** blocks 11, 13 and 17; blocks 43 to 48 except word_c; block 51; most of the v3-only
-    blocks; trailer bytes 0, 1 and 4; bytes 33 and 35 of the system state; `kind_counts[10]` being 15 in HS.
+    blocks; trailer bytes 0 and 4; bytes 33 and 35 of the system state; `kind_counts[10]` being 15 in HS.
 13. **Bodies a game would not make.** The editor keeps to the combinations seen in saves (§2.1), but a planet or
     deposit it adds has not been tried by playing either original or the port.

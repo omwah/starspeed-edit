@@ -231,7 +231,7 @@ void body_pages(const fs::path& original, const fs::path& dir) {
     auto e = make(file, look);
     auto& c = e.state();
     const auto current = [&] { return e.screen(3).current(c); };
-    e.key('4'), e.key(key::right), e.key(key::down);
+    e.key('4'), e.key(key::right), e.key(key::down), e.key(key::down);
     const auto* in_list = current();
     CHECK(!in_list || in_list->where.part == body_part::mining, context);
     e.key(key::enter);
@@ -256,7 +256,7 @@ void body_pages(const fs::path& original, const fs::path& dir) {
     CHECK(c.save.bytes() == before, context);
 
     // The Expedition's colony line goes to a colony site's body.
-    auto* first = c.by_key(e.screen(3).order(c).at(1));
+    auto* first = c.by_key(e.screen(3).order(c).at(2));
     CHECK(first && first->where.part == body_part::planet, context);
     if (!first)
         return;
