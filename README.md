@@ -151,6 +151,7 @@ The keys:
 | `u` `U` | Undo, redo |
 | `w` | Write. The changes are listed first, and nothing is written until you confirm |
 | `R` | Read the file again from disk, for instance after the game has saved over it. Unwritten changes are dropped, after asking |
+| `o` | Open another saved game, from the list. It asks first if there are changes not written; `q` there goes back |
 | `?` | Every key and sign |
 | `q` | Quit. It asks first if there are changes not written |
 

@@ -6,7 +6,8 @@ namespace ss_edit::ui {
 
 class picker {
 public:
-    explicit picker(std::vector<found_save> found);
+    /// `from_editor`: a game is already open, so leaving goes back to it.
+    explicit picker(std::vector<found_save> found, bool from_editor = false);
     void draw(surface& s);
     void key(int k);
     bool done() const { return done_; }
@@ -20,7 +21,7 @@ private:
     std::filesystem::path chosen_;
     std::string typed_;
     int at_ = 0, top_ = 0, rows_ = 10;
-    bool done_ = false, finding_ = false, small_ = false;
+    bool from_editor_ = false, done_ = false, finding_ = false, small_ = false;
 };
 
 } // namespace ss_edit::ui

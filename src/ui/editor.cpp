@@ -83,7 +83,7 @@ void editor::reload_now() {
         return;
     }
     if ((*fresh)->original_format() != save_->original_format() || (*fresh)->hyperspeed() != save_->hyperspeed()) {
-        say(name + " is now a save of another kind. Quit and open it again.", role::bad);
+        say(name + " is now a save of another kind. Press o to open it again.", role::bad);
         return;
     }
     std::vector<std::string> at;
@@ -527,19 +527,20 @@ void editor::commit(bool force) {
         done_ = true;
 }
 
-void editor::quit() {
+void editor::quit(bool another) {
+    another_ = another;
     if (!changed()) {
         done_ = true;
         return;
     }
     const int n = changes_in("");
     open(make_message(
-        "Leave Without Writing?", role::warn,
+        another ? "Open Another Without Writing?" : "Leave Without Writing?", role::warn,
         {{{n == 1   ? std::string("1 change has not been written.")
            : n == 0 ? std::string("The file's changes have not been written.")
                     : std::to_string(n) + " changes have not been written."}},
          {}},
-        key_line({{"y", "Leave"}, {"n", "Stay (Esc)"}, {"w", "Write First"}}),
+        key_line({{"y", another ? "Open Another" : "Leave"}, {"n", "Stay (Esc)"}, {"w", "Write First"}}),
         [this](int k) -> outcome {
             if (k == 'y' || k == 'Y')
                 return {true, [this] { done_ = true; }};
@@ -550,6 +551,12 @@ void editor::quit() {
                         }};
             return {true, {}};
         }));
+}
+
+void editor::resume(const std::string& why) {
+    done_ = another_ = leave_after_ = false;
+    if (!why.empty())
+        say(why, role::bad);
 }
 
 void editor::help() {
@@ -582,6 +589,7 @@ void editor::help() {
     head("File");
     keys("w", "Write (shows the changes first)");
     keys("R", "Read the file again from disk");
+    keys("o", "Open another saved game");
     keys("u   U", "Undo, redo");
     keys("p", "Presets");
     keys("q", "Quit");
@@ -741,6 +749,7 @@ void editor::key(int k) {
             leaving_small_ = false;
             done_ = k == 'y' || k == 'Y';
         } else if (k == 'q') {
+            another_ = false;
             if (changed())
                 leaving_small_ = true;
             else
@@ -763,7 +772,8 @@ void editor::key(int k) {
     }
     auto& v = *views_[section_];
     switch (k) {
-    case 'q': quit(); return;
+    case 'q': quit(false); return;
+    case 'o': quit(true); return;
     case 'w': leave_after_ = false, write(); return;
     case 'u': travel(undo_, redo_, true); return;
     case 'U': travel(redo_, undo_, false); return;

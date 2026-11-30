@@ -1386,6 +1386,9 @@ what is there now.` The title is in `warn`.
 `y` leaves. `w` opens the write popup and leaves after the file is written. Any other key stays. With no changes,
 `q` leaves at once.
 
+`o` asks the same under the title `Open Another Without Writing?`, with `y Open Another`, and goes to the list of
+saved games (7.14) in place of leaving.
+
 ### 7.13 Help (`?`)
 
 ```text
@@ -1412,10 +1415,11 @@ what is there now.` The title is in `warn`.
 │  ■■□ Tier ║                                                                          ║           │
 │  ▒▒□ Fitte║ File                                                                     ║           │
 │  ×   Damag║   w                   Write (shows the changes first)                    ║           │
+│           ║   R                   Read the file again from disk                      ║           │
+│           ║   o                   Open another saved game                            ║           │
 │           ║   u   U               Undo, redo                                         ║           │
 │           ║   p                   Presets                                            ║           │
-│           ║   q                   Quit                                               ║           │
-└───────────║                                                                          ║3 Working ─┘
+└───────────║   q                   Quit                                               ║3 Working ─┘
  slot.blaste║ Up/Down Scroll   Esc Close                                               ║            
             ╚═══════════════════════════════════════════════════════════════════════▼══╝            
  ↑↓ Move  +/- Change  Space Next  Enter Pick  m Best  0 Empty  / Find  u Undo  w Write  q Quit      
@@ -1424,7 +1428,7 @@ what is there now.` The title is in `warn`.
 The list goes on with the signs, each in its own role, so the popup is also the legend of the colours. `↑ ↓`,
 `PgUp` and `PgDn` scroll it; any other key closes it.
 
-### 7.14 Choosing a saved game (no file named)
+### 7.14 Choosing a saved game (no file named, or `o`)
 
 ```text
  ss-edit │ Choose a Saved Game                                                4 Found, Newest First 
@@ -1473,6 +1477,11 @@ as `~`. The line under the box gives the whole path. Last Written is `Today HH:M
 `↑ ↓` move and `Enter` opens. `/` narrows the list by file name, game or place as you type; `Esc` then clears
 what was typed. `q` or `Esc` leaves. With no saved game found the program ends at once, with `no saved games
 found; name one on the command line, or give --saves DIR`.
+
+Reached with `o`, the list is looked for again and also takes in the folder of the file that is open. The key bar
+says `q Back`: `q` or `Esc` returns to that file as it was left, changes, cursor and undo included. `Enter` opens
+the chosen file afresh in its place. A file that cannot be read leaves the first one open, with the reason on the
+message line.
 
 ### 7.15 Messages
 
@@ -1737,6 +1746,7 @@ Between 80 and 99 columns the 80-column layouts are used. The step to the 100-co
 | `U` | Redo |
 | `w` | Write (shows the changes first) |
 | `R` | Read the file again from disk (asks first if there are changes). The cursor stays on its line; undo is emptied |
+| `o` | Open another saved game from the list (asks first if there are changes) |
 | `?` | Help |
 | `q` | Quit (asks if there are changes). In a popup that filters as you type, `q` is a letter and `Esc` closes |
 | `Ctrl-L` | Draw the screen again |

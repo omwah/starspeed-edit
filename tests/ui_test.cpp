@@ -189,6 +189,36 @@ void spit(const fs::path& file, const std::string& bytes) {
     std::ofstream(file, std::ios::binary) << bytes;
 }
 
+// o goes to the list of saved games, asking first if something is unwritten; going back finds everything as it was.
+void open_another(const fs::path& original, const fs::path& dir) {
+    const auto context = original.string() + " another";
+    const auto file = dir / ("another" + original.extension().string());
+    fs::copy_file(original, file, fs::copy_options::overwrite_existing);
+    const ui::theme look{};
+    auto e = make(file, look);
+    e.key('o');
+    CHECK(e.wants_another() && e.path() == file, context);
+    e.resume();
+    CHECK(!e.done() && !e.wants_another(), context);
+    e.key('1'), e.key(key::down), e.key('+');
+    const auto held = e.state().save.bytes();
+    e.key('o');
+    CHECK(e.popup_open() && !e.done(), context);
+    draw_at(e, look, context);
+    e.key('n');
+    CHECK(!e.popup_open() && !e.done(), context);
+    e.key('o'), e.key('y');
+    CHECK(e.wants_another(), context);
+    e.resume("could not be read");
+    CHECK(!e.done() && e.message() == "could not be read" && e.state().save.bytes() == held, context);
+    // Writing first goes on to the list; quitting afterwards quits.
+    e.key('o'), e.key('w'), e.key('w');
+    CHECK(e.wants_another() && *read_file(file) == held, context);
+    e.resume();
+    e.key('q');
+    CHECK(e.done() && !e.wants_another(), context);
+}
+
 // R reads what is on disk now, asking first if something would be lost.
 void read_again(const fs::path& original, const fs::path& dir) {
     const auto context = original.string() + " reload";
@@ -327,6 +357,7 @@ int main() {
             every_view(entry.path()); // (reads only: nothing here writes)
             change_undo_write(entry.path(), dir);
             read_again(entry.path(), dir);
+            open_another(entry.path(), dir);
             body_pages(entry.path(), dir);
             random_keys(entry.path(), dir);
             found.push_back({entry.path(), "", false, true, "Cicisbeo Home", entry.last_write_time()});

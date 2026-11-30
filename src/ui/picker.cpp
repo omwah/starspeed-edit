@@ -42,7 +42,8 @@ std::string folder(const std::filesystem::path& p, int width, const theme& look)
 
 } // namespace
 
-picker::picker(std::vector<found_save> found) : found_(std::move(found)) {}
+picker::picker(std::vector<found_save> found, bool from_editor)
+    : found_(std::move(found)), from_editor_(from_editor) {}
 
 std::vector<int> picker::shown() const {
     std::vector<int> out;
@@ -117,7 +118,8 @@ void picker::draw(surface& s) {
         s.put(s.height() - 2, 1, "Choose the folder of saved games with --saves DIR.", role::dim);
     int x = 1;
     const hints keys = finding_ ? hints{{"Type", "to Find"}, {"Enter", "Open"}, {"Esc", "Clear"}}
-                                : hints{{s.look().unicode ? "↑↓" : "^v", "Move"}, {"Enter", "Open"}, {"/", "Find"}, {"q", "Quit"}};
+                                : hints{{s.look().unicode ? "↑↓" : "^v", "Move"}, {"Enter", "Open"}, {"/", "Find"},
+                                        {"q", from_editor_ ? "Back" : "Quit"}};
     for (const auto& [k, label] : keys) {
         x += s.put(s.height() - 1, x, k, role::acc_plain, true);
         x += s.put(s.height() - 1, x, " " + label, role::dim) + 3;

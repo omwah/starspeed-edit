@@ -19,6 +19,11 @@ public:
     void draw(surface& s);
     void key(int k);
     bool done() const { return done_; }
+    /// Done, but to open another saved game rather than to leave.
+    bool wants_another() const { return done_ && another_; }
+    /// Takes the editor up again as it was, when no other game was opened; `why` says what went wrong, if anything.
+    void resume(const std::string& why = {});
+    const std::filesystem::path& path() const { return path_; }
 
     // For the tests.
     view& screen(std::size_t section) { return *views_[section]; }
@@ -47,7 +52,7 @@ private:
     void reload_now();
     void write();
     void commit(bool force);
-    void quit();
+    void quit(bool another); ///< leaves, or goes to the list of saved games; asks first if there are changes
     void help();
     void open(std::unique_ptr<popup_box> box) { popups_.push_back(std::move(box)); }
     std::vector<text_line> change_lines(const std::vector<ss_edit::change>& list) const;
@@ -78,6 +83,7 @@ private:
     role message_role_ = role::text;
     std::string typed_, origin_;
     bool finding_ = false, done_ = false, leave_after_ = false, small_ = false, leaving_small_ = false;
+    bool another_ = false; ///< what is being left for: another saved game
 };
 
 } // namespace ss_edit::ui
