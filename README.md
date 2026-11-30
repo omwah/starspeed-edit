@@ -17,6 +17,7 @@ What can be changed:
 - the bodies of every system: planets and their kind, temperature and atmosphere, and the deposits and colony
   sites on them, mined or founded;
 - each species: met, treaty signed, standing;
+- what is carried: the philanthropy circuit, and in Hyperspeed the trade permit and the Trajans;
 - the two flags that lead to the ending.
 
 It also shows, without changing them, which species have been destroyed and what each one sells and buys.
@@ -128,7 +129,7 @@ Six sections, each laid out for what it holds, each with its own colour:
 | `3` | Spares | A grid: component by tier |
 | `4` | Systems | Every star system with its bodies as a strip; where the ship is, surveys and visits; each body |
 | `5` | Species | Status, met, treaty and standing, this cluster's species first; what each trades |
-| `6` | Expedition | What leads to the ending, and what the game will do next |
+| `6` | Expedition | What leads to the ending, what is carried, and what the game will do next |
 
 The keys:
 

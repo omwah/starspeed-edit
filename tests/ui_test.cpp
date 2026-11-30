@@ -91,6 +91,8 @@ void every_view(const fs::path& file) {
             for (const auto& f : c.fields) {
                 if (f.section != sections()[section] || !f.set || f.kind == field_kind::place)
                     continue;
+                if (f.section == "Expedition" && f.idle && f.idle())
+                    continue;
                 CHECK(listed.contains(f.key), context + " " + f.key);
                 CHECK(v.reveal(f.key, c), context + " " + f.key);
                 const auto* now = v.current(c);
@@ -187,6 +189,40 @@ void change_undo_write(const fs::path& original, const fs::path& dir) {
 
 void spit(const fs::path& file, const std::string& bytes) {
     std::ofstream(file, std::ios::binary) << bytes;
+}
+
+// What is carried is on the Expedition screen once it is held, whatever the cluster, and can be put down again.
+void carried_items(const fs::path& original, const fs::path& dir) {
+    const auto context = original.string() + " carried";
+    const auto file = dir / ("carried" + original.extension().string());
+    auto save = save_file::open(original);
+    const bool second = (*save)->hyperspeed();
+    (*save)->set_species_byte(10, 14, 1);
+    if (second)
+        (*save)->set_species_byte(28, 13, 1), (*save)->set_species_byte(23, 13, 1);
+    spit(file, (*save)->bytes());
+    const ui::theme look{};
+    auto e = make(file, look);
+    auto& c = e.state();
+    const auto current = [&] { return e.screen(5).current(c); };
+    e.key('6');
+    CHECK(e.screen(5).reveal("circuit", c), context);
+    draw_at(e, look, context);
+    e.key('0');
+    CHECK(c.by_key("circuit")->get() == 0, context);
+    draw_at(e, look, context);
+    if (second) {
+        e.key(key::down), e.key(' ');
+        CHECK(current() && current()->key == "trade-permit" && current()->get() == 0, context);
+        e.key(key::down), e.key(' ');
+        CHECK(current() && current()->key == "trajans" && current()->get() == 0, context);
+    }
+    e.key(key::left);
+    CHECK(!current() || current()->key == "goals" || current()->section != "Expedition" ||
+              current()->group != "Carried",
+          context);
+    e.key(key::right);
+    CHECK(current() && current()->key == "circuit", context);
 }
 
 // o goes to the list of saved games, asking first if something is unwritten; going back finds everything as it was.
@@ -358,6 +394,7 @@ int main() {
             change_undo_write(entry.path(), dir);
             read_again(entry.path(), dir);
             open_another(entry.path(), dir);
+            carried_items(entry.path(), dir);
             body_pages(entry.path(), dir);
             random_keys(entry.path(), dir);
             found.push_back({entry.path(), "", false, true, "Cicisbeo Home", entry.last_write_time()});

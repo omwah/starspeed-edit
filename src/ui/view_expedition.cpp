@@ -1,4 +1,4 @@
-// What leads to the ending: the goals (shown only), the colonies and flags, and what the game will do.
+// What leads to the ending: the goals (shown only), the colonies and flags, what is carried, and what the game will do.
 #include "view.h"
 
 #include <algorithm>
@@ -20,6 +20,9 @@ public:
         for (const char* k : {"colony-flag", "congratulated"})
             if (c.by_key(k))
                 flags_.push_back(k), rows_.push_back(k);
+        for (const char* k : {"circuit", "trade-permit", "trajans"})
+            if (const auto* f = c.by_key(k); f && !(f->idle && f->idle()))
+                carried_.push_back(k), rows_.push_back(k);
         at_ = std::min(at_, static_cast<int>(rows_.size()) - 1);
     }
 
@@ -32,11 +35,15 @@ public:
         const rect bottom{middle.y + middle.h, body.x, roomy ? 6 : 5, w};
         const auto key_here = rows_[static_cast<std::size_t>(at_)];
         const bool upper = at_ <= static_cast<int>(resources_.size());
+        const bool in_carried = is_carried(key_here);
+        // The colonies' box gives up its right side to what is carried.
+        const int cw = carried_.empty() ? 0 : 36, lw = w - cw;
         const auto row = [&](int y, const std::string& k, bool changed) {
-            const bool cursor = k == key_here;
+            const bool cursor = k == key_here, right = is_carried(k);
+            const int x = right ? body.x + lw : body.x, width = right ? cw : k == "colonies" || is_flag(k) ? lw : w;
             if (cursor)
-                s.shade(y, body.x + 1, w - 2, ground::tint);
-            gutter(s, y, body.x + 1, cursor, true, changed, role::acc_expedition);
+                s.shade(y, x + 1, width - 2, ground::tint);
+            gutter(s, y, x + 1, cursor, true, changed, role::acc_expedition);
         };
 
         s.box(top, "Resource Goals", role::acc_expedition, upper, "Shown Only: Enter Goes to Supplies");
@@ -81,7 +88,7 @@ public:
                   done ? role::good : role::off);
         }
 
-        s.box(middle, "Colonies", role::acc_expedition, !upper);
+        s.box({middle.y, middle.x, middle.h, lw}, "Colonies", role::acc_expedition, !upper && !in_carried);
         const auto founded = colony_places(c.save);
         y = middle.y + 1;
         row(y, "colonies", false);
@@ -96,8 +103,11 @@ public:
                         std::to_string(founded.front().second + 1);
             if (founded.size() > 1)
                 text += " and " + std::to_string(founded.size() - 1) + " more";
-            s.sign(y, body.x + 36, glyph::colony, role::colony, true);
-            s.fit(y, body.x + 38, w - 40, text, role::colony);
+            // (Where there is no room beside the count, on the line below it.)
+            const bool below = lw < 70;
+            const int ty = below ? y + 1 : y, tx = body.x + (below ? 3 : 36);
+            s.sign(ty, tx, glyph::colony, role::colony, true);
+            s.fit(ty, tx + 2, body.x + lw - 2 - (tx + 2), text, role::colony);
         }
         y += 2;
         for (const auto& k : flags_) {
@@ -111,8 +121,28 @@ public:
             const int m = s.put(y, body.x + 33 + n, f->show(f->get()), yes ? role::good : role::off);
             if (k == key_here)
                 s.chip(y, body.x + 31, n + m + 3, role::acc_expedition);
-            c.mark(s, *f, y, body.x + 3, columns(f->label), body.x + 3, w - 4);
+            c.mark(s, *f, y, body.x + 3, columns(f->label), body.x + 3, lw - 4);
             ++y;
+        }
+
+        if (cw) {
+            const int x = body.x + lw;
+            s.box({middle.y, x, middle.h, cw}, "Carried", role::acc_expedition, in_carried);
+            y = middle.y + 1;
+            for (const auto& k : carried_) {
+                const auto* f = c.by_key(k);
+                if (!f)
+                    continue;
+                const bool held = f->get() != 0;
+                row(y, k, c.changed(*f));
+                s.put(y, x + 3, f->label, role::text);
+                const int n = s.sign(y, x + 26, held ? glyph::yes : glyph::no, held ? role::good : role::off);
+                const int m = s.put(y, x + 27 + n, f->show(f->get()), held ? role::good : role::off);
+                if (k == key_here)
+                    s.chip(y, x + 25, n + m + 3, role::acc_expedition);
+                c.mark(s, *f, y, x + 3, columns(f->label), x + 3, cw - 4);
+                ++y;
+            }
         }
 
         s.box(bottom, "What Happens Next", role::acc_expedition, false);
@@ -135,7 +165,18 @@ public:
         if (move_cursor(k, at_, static_cast<int>(rows_.size()), 5))
             return true;
         const auto& here = rows_[static_cast<std::size_t>(at_)];
-        if (std::find(flags_.begin(), flags_.end(), here) != flags_.end())
+        // Left and right go between the colonies and what is carried.
+        if (!carried_.empty()) {
+            if ((k == key::right || k == 'l') && (here == "colonies" || is_flag(here))) {
+                at_ = static_cast<int>(rows_.size() - carried_.size());
+                return true;
+            }
+            if ((k == key::left || k == 'h') && is_carried(here)) {
+                at_ = static_cast<int>(std::find(rows_.begin(), rows_.end(), "colonies") - rows_.begin());
+                return true;
+            }
+        }
+        if (is_flag(here) || is_carried(here))
             return false;
         if (k == key::enter) {
             if (here == "goals" && !resources_.empty()) {
@@ -186,11 +227,20 @@ public:
     }
 
     hints help(const context& c) const override {
+        const auto* f = c.by_key(rows_[static_cast<std::size_t>(at_)]);
+        if (f && f->section == "Expedition" && f->set && f->kind == field_kind::number)
+            return {{c.look.unicode ? "↑↓" : "^v", "Move"}, {"+/-", "Change"}, {"Enter", "Type"}, {"0", "None"},
+                    {"/", "Find"}, {"u", "Undo"}, {"w", "Write"}, {"?", "Help"}, {"q", "Quit"}};
         return {{c.look.unicode ? "↑↓" : "^v", "Move"}, {"Space", "Yes/No"}, {"Enter", "Pick or Go There"},
                 {"/", "Find"}, {"u", "Undo"}, {"w", "Write"}, {"?", "Help"}, {"q", "Quit"}};
     }
 
 private:
+    bool is_flag(const std::string& k) const { return std::find(flags_.begin(), flags_.end(), k) != flags_.end(); }
+    bool is_carried(const std::string& k) const {
+        return std::find(carried_.begin(), carried_.end(), k) != carried_.end();
+    }
+
     // The first colony's deposit, or else the first free colony site's.
     static std::string colony_target(const context& c) {
         std::string site;
@@ -208,7 +258,7 @@ private:
         return site;
     }
 
-    std::vector<std::string> rows_, resources_, flags_;
+    std::vector<std::string> rows_, resources_, flags_, carried_;
     int at_ = 0;
 };
 

@@ -628,6 +628,28 @@ std::vector<field> fields_of(save_file& save, const names& n) {
     if (save.colony_flag() >= 0)
         pick("Expedition", "Toward the Ending", "colony-flag", "A Colony Has Been Founded", no_yes,
              [s] { return s->colony_flag() != 0 ? 1 : 0; }, [s](int v) { s->set_colony_flag(v); });
+    // What is carried besides the supplies: each a byte of one species's record. One the cluster has no use for, and
+    // that is not held, is idle.
+    const auto carried = [&](const char* key, const char* label, int species, int offset, bool in_use, bool counted,
+                             const char* note) {
+        const auto get = [s, species, offset] { return s->species_byte(species, offset); };
+        const auto set = [s, species, offset](int v) { s->set_species_byte(species, offset, v); };
+        if (counted)
+            number("Expedition", "Carried", key, label, 255, 1, get, set, note);
+        else {
+            pick("Expedition", "Carried", key, label, no_yes, [get] { return get() != 0 ? 1 : 0; }, set);
+            last().kind = field_kind::yes_no;
+            last().note = [note] { return std::string(note); };
+        }
+        const bool idle = !in_use && get() == 0;
+        last().idle = [idle] { return idle; };
+    };
+    const int cluster = save.cluster();
+    carried("circuit", "Philanthropy Circuit", 10, 14, cluster >= 2, true, "Bought from one species for another");
+    if (save.hyperspeed()) {
+        carried("trade-permit", "Trade Permit", 28, 13, cluster == 4, false, "Given up where it is asked for");
+        carried("trajans", "Trajans Aboard", 23, 13, cluster == 3 || cluster == 4, false, "Passengers to be landed");
+    }
     field status;
     status.section = "Expedition", status.group = "Where It Stands", status.tag = "Shown Only", status.key = "goals",
     status.label = "Resource Goals Met";

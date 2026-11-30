@@ -68,6 +68,10 @@ void apply(save_file& save, const names& n, const std::string& context) {
     // A species, and a system.
     save.set_species_byte(5, 1, 17);
     save.set_species_byte(5, 8, 1);
+    // What is carried.
+    save.set_species_byte(10, 14, 2);
+    if (save.hyperspeed())
+        save.set_species_byte(28, 13, 1), save.set_species_byte(23, 13, 1);
     save.set_surveyed(3, true);
     save.set_visited(4, true);
     save.set_current_system(2);

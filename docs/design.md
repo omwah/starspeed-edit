@@ -493,6 +493,20 @@ The fields:
 A port save keeps no colony flag: the port counts the founded colonies instead. An LS `.SAV` has block 14 too, but
 the editor offers the flag only for HS.
 
+**Carried.** What the status page lists as cargo besides mining pods is kept in bytes of species' records (§3.6),
+which in a port save are variables with names of their own:
+
+| Field | Key | Species, byte | Port | Takes | In use |
+|---|---|---|---|---|---|
+| Philanthropy Circuit | `circuit` | 10, 14 | `carries_item` | 0 to 255, `m` gives 1 | cluster 2 on |
+| Trade Permit | `trade-permit` | 28, 13 | `hs_has_trade_permit` | yes or no | HS cluster 4 |
+| Trajans Aboard | `trajans` | 23, 13 | `hs_has_trajans` | yes or no | HS clusters 3 and 4 |
+
+The Expedition screen and `show` leave out an item that is not in use in the save's cluster and not held. `set`
+takes it all the same. The circuit is a count: buying one adds 1. One conversation leaves 255, which the status
+page still shows as carried. The five finished installations of HS cluster 3 are not offered: the port works them
+out again from what has been handed over.
+
 ### 3.8 What is left alone
 
 Neither shown nor changed:
@@ -502,7 +516,7 @@ Neither shown nor changed:
 - the trade prices (block 16) and the install selector (block 19);
 - bytes 33 to 35 of the system state, the header bytes of a system record and its trailer bytes 0, 1, 3, 4 and 5;
 - `kind_counts[10]`;
-- every byte of a species record other than 1, 8 and 10.
+- every byte of a species record other than 1, 8 and 10 and the three of what is carried (§3.7).
 
 There is no player's score in a save. Block 7, which the port calls `score`, is the elapsed time. The PERFORMANCE
 RATING of the status page is worked out when the page is drawn.
@@ -661,6 +675,7 @@ Keys:
 | `system.<name>.deposit.<body>`, `.type` | §3.5 |
 | `species.<name>.met`, `.treaty`, `.standing`, `.status` (shown only) | §3.6 |
 | `congratulated`, `colony-flag` | §3.7 |
+| `circuit`, `trade-permit`, `trajans` | §3.7 |
 
 Values:
 

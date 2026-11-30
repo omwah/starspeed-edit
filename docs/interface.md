@@ -916,8 +916,8 @@ two; `[ ]` change Standing by ten. `Enter` types a number, or opens the choice o
 
 ### 7.6 Expedition
 
-A checklist of what leads to the ending. The top box mirrors Supplies and can only be read; the middle box has the
-fields that belong here; the bottom box says what the game will do, in sentences.
+A checklist of what leads to the ending. The top box mirrors Supplies and can only be read; the middle boxes have
+the fields that belong here; the bottom box says what the game will do, in sentences.
 
 ```text
  GAME1.SAV │ Hyperspeed │ Original .SAV │ Cluster 1 │ At Broodmaster Home           • 1 Not Written 
@@ -959,10 +959,29 @@ fields that belong here; the bottom box says what the game will do, in sentences
 | Resource rows | as in Supplies, but names and numbers `dim` where the goal is not met |
 | `Shown Only: Enter Goes to Supplies` | `dim` |
 | `♦ Planet 1342, Body 3` | `colony` |
-| `● Yes` / `○ No` | `good` / `off` |
+| `● Yes` / `○ No`, `● 1` / `○ 0` | `good` / `off` |
 | Text of `What Happens Next` | `text`; the last line `dim` |
 
-Keys: `↑ ↓` visit every row of the top two boxes. The cursor starts on the first of the fields.
+Where the save's cluster has a use for something carried, or the ship holds it, the box `Carried` takes the right
+36 columns of the middle row:
+
+```text
+┌─ Colonies ───────────────────────────────┐┌─[Carried]────────────────────────┐
+│  Colonies Founded             0          ││► Philanthropy Circuit  [● 1]     │
+│                                          ││  Trade Permit           ● Yes    │
+│  A Colony Has Been Founded    ○ No       ││  Trajans Aboard         ○ No     │
+│  Goals Page Has Been Read     ○ No       ││                                  │
+└──────────────────────────────────────────┘└──────────────────────────────────┘
+```
+
+The rows are `Philanthropy Circuit` (both games, from cluster 2), `Trade Permit` (Hyperspeed, cluster 4) and
+`Trajans Aboard` (Hyperspeed, clusters 3 and 4); each is also there in any cluster while it is held. With none,
+there is no box and `Colonies` has the whole width. When the `Colonies` box is narrower than 70, the place of the
+first colony goes on the line under the count.
+
+Keys: `↑ ↓` visit every row of the top box, then `Colonies`, then `Carried`. `→` goes from `Colonies` to `Carried`
+and `←` back. The cursor starts on the first of the fields. The circuit is a number: `+ -` step it, `Enter` types
+it, `m` gives 1 and `0` none.
 
 - On a resource row, `Enter` opens Supplies with the cursor on that resource; on `Goals Met`, on the first
   resource.

@@ -164,6 +164,8 @@ int main(int argc, char** argv) {
             // (Of the bodies, only what is there or could be put there.)
             if (f.where.body >= 0 && (f.where.part == body_part::planet ? f.idle() : f.closed && !f.closed().empty()))
                 continue;
+            if (f.section == "Expedition" && f.idle && f.idle())
+                continue;
             if (f.section != section)
                 std::printf("\n== %s\n", (section = f.section).c_str()), group.clear();
             if (f.group != group)
